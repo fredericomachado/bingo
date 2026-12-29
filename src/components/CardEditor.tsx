@@ -1,0 +1,136 @@
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import {
+  CENTRE,
+  COLUMN_RANGES,
+  columnOf,
+  parseWholeNumber,
+  type SquareError,
+  squareName,
+} from '../domain/card'
+import type { Card } from '../domain/types'
+
+export interface CardRefusal {
+  reason: string
+  errors?: SquareError[]
+}
+
+export interface CardEditorProps {
+  /** The card to change, or `null` for a new one. */
+  card: Card | null
+  /** The ID the card has or will get. */
+  cardId: number
+  /** Returns why the card was refused, or `null` when it was accepted. */
+  onSave: (numbers: (number | null)[]) => CardRefusal | null
+  onCancel: () => void
+}
+
+function describeProblem({ square, problem }: SquareError): string {
+  const { letter, min, max } = columnOf(square)
+  switch (problem) {
+    case 'missing':
+      return 'Number missing'
+    case 'not-whole':
+      return 'Not a whole number'
+    case 'repeated':
+      return 'Repeated number'
+    case 'out-of-range':
+      return `Column ${letter} takes ${min} to ${max}`
+  }
+}
+
+/** Groups wrong squares by problem, so an empty card does not give 24 separate lines. */
+function groupErrors(errors: readonly SquareError[]): [string, string][] {
+  const groups = new Map<string, string[]>()
+  for (const error of errors) {
+    const text = describeProblem(error)
+    groups.set(text, [...(groups.get(text) ?? []), squareName(error.square)])
+  }
+  return [...groups].map(([text, squares]) => [text, squares.join(', ')])
+}
+
+export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) {
+  const [entries, setEntries] = useState(() =>
+    Array.from({ length: 25 }, (_, square) => card?.numbers[square]?.toString() ?? ''),
+  )
+  const [refusal, setRefusal] = useState<CardRefusal | null>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const errorBySquare = new Map(refusal?.errors?.map((error) => [error.square, error]))
+
+  useEffect(() => titleRef.current?.focus(), [])
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setRefusal(onSave(entries.map(parseWholeNumber)))
+  }
+
+  function renderSquare(square: number) {
+    if (square === CENTRE) {
+      return (
+        <div key={square} className="editor-free">
+          Free
+        </div>
+      )
+    }
+    const error = errorBySquare.get(square)
+    return (
+      <input
+        key={square}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        aria-label={squareName(square)}
+        aria-invalid={error !== undefined}
+        aria-describedby={error && 'card-editor-errors'}
+        title={error && describeProblem(error)}
+        value={entries[square]}
+        onChange={(event) => {
+          const { value } = event.target
+          setEntries((current) => current.map((entry, i) => (i === square ? value : entry)))
+        }}
+        data-testid={`card-editor-square-${square}`}
+      />
+    )
+  }
+
+  return (
+    <form className="panel" onSubmit={handleSubmit} noValidate data-testid="card-editor">
+      <h2 ref={titleRef} tabIndex={-1}>
+        {card ? `Edit card ${cardId}` : `New card ${cardId}`}
+      </h2>
+      <p className="hint">Type the 24 numbers as they are on the paper card.</p>
+      <div className="editor-grid">
+        {COLUMN_RANGES.map(({ letter, min, max }) => (
+          <div key={letter} className="editor-heading">
+            <strong>{letter}</strong>
+            <span>
+              {min}-{max}
+            </span>
+          </div>
+        ))}
+        {entries.map((_, square) => renderSquare(square))}
+      </div>
+      <div role="alert" id="card-editor-errors" data-testid="card-editor-errors">
+        {refusal && (
+          <div className="message error">
+            <p>{refusal.reason}</p>
+            <ul>
+              {groupErrors(refusal.errors ?? []).map(([text, squares]) => (
+                <li key={text}>
+                  <strong>{text}:</strong> {squares}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      <div className="button-row">
+        <button type="button" onClick={onCancel} data-testid="card-editor-cancel-button">
+          Cancel
+        </button>
+        <button type="submit" className="primary" data-testid="card-editor-save-button">
+          Save card
+        </button>
+      </div>
+    </form>
+  )
+}
