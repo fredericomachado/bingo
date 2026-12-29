@@ -2,6 +2,7 @@
 // Chrome gets a simulated camera that shows a card picture from src/scan/fixtures/.
 // Needs `dist/` (npm run build). Uses its own Chrome profiles and installs nothing.
 // Exits 1 if any check fails.
+// With an address, such as https://name.github.io, it scans the published app there instead of `dist/`.
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -16,6 +17,7 @@ const DIST = path.join(ROOT, 'dist')
 const FIXTURES = path.join(ROOT, 'src/scan/fixtures')
 const WORK = path.join(ROOT, 'node_modules/.scan-check')
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const LIVE = process.argv[2]
 const WIDTH = 360
 const MIN_TAP = 44
 const MIN_RIGHT = 22
@@ -52,6 +54,7 @@ async function writeVideo(name) {
 
 /** Serves the build from a sub-folder, as GitHub Pages does. `core` replaces the newest engine. */
 async function serve(core = NEWEST_CORE) {
+  if (LIVE) return { server: { close() {} }, down: new Set(), origin: LIVE }
   const down = new Set()
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   const server = createServer(async (request, response) => {
@@ -173,6 +176,7 @@ async function openBrowser(label, origin, video, permission) {
         scroll <= WIDTH && wide.length === 0 && small.length === 0, [...wide, ...small].slice(0, 3).join(', '))
     },
     async picture(name) {
+      if (LIVE) return
       await evaluate('window.scrollTo(0, 0)')
       const { data } = await send('Page.captureScreenshot', { format: 'png' })
       await writeFile(path.join(HERE, `screen-${name}.png`), Buffer.from(data, 'base64'))
@@ -329,12 +333,15 @@ try {
   const videos = {}
   for (const { name } of CARDS) videos[name] = await writeVideo(name)
   await Promise.all([wholeWay(videos), whenRefused(videos)])
-  await Promise.all([
-    whenDownloadFails('app part', 'assets/src-', videos),
-    whenDownloadFails('worker', 'worker.min.js', videos),
-    whenDownloadFails('engine', 'tesseract-core', videos),
-    whenDownloadFails('trained data', 'traineddata', videos),
-  ])
+  // Failed downloads and the engines for older phones need a server that this check controls.
+  if (!LIVE) {
+    await Promise.all([
+      whenDownloadFails('app part', 'assets/src-', videos),
+      whenDownloadFails('worker', 'worker.min.js', videos),
+      whenDownloadFails('engine', 'tesseract-core', videos),
+      whenDownloadFails('trained data', 'traineddata', videos),
+    ])
+  }
   // The three engines are for newer and older phones; each reads the hardest picture.
   await Promise.all([
     scanCard('clean', NEWEST_CORE, videos),
@@ -342,8 +349,10 @@ try {
   ])
   await Promise.all([
     scanCard('crooked', NEWEST_CORE, videos),
-    scanCard('crooked', 'tesseract-core-simd-lstm.wasm.js', videos),
-    scanCard('crooked', 'tesseract-core-lstm.wasm.js', videos),
+    ...(LIVE ? [] : [
+      scanCard('crooked', 'tesseract-core-simd-lstm.wasm.js', videos),
+      scanCard('crooked', 'tesseract-core-lstm.wasm.js', videos),
+    ]),
   ])
 } catch (error) {
   check('The run finished', false, error.stack)

@@ -12,7 +12,15 @@
     "slug": "camera-card-scan",
     "dirName": "261229-camera-card-scan",
     "scope": "express",
-    "status": "in-flight",
+    "status": "complete",
     "request": "7b7ffaca"
+  },
+  {
+    "uuid": "01a2c2ef-ed51-7646-be01-15d5148b36ab",
+    "slug": "edit-card-number",
+    "dirName": "261229-edit-card-number",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "cb0567cd"
   }
 ]
