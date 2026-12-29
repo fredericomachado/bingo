@@ -1,0 +1,79 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR1.5",
+    "FR1.6",
+    "FR1.7",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "NFR1",
+    "NFR2"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "src/components/CardEditor.tsx"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "src/components/CardEditor.tsx"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "src/domain/match.ts"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "src/domain/match.ts"
+    },
+    {
+      "id": "FR1.5",
+      "status": "OK",
+      "target": "src/domain/match.ts"
+    },
+    {
+      "id": "FR1.6",
+      "status": "OK",
+      "target": "src/domain/match.ts"
+    },
+    {
+      "id": "FR1.7",
+      "status": "OK",
+      "target": "src/domain/match.ts"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "README.md"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "README.md"
+    },
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "README.md"
+    },
+    {
+      "id": "NFR1",
+      "status": "OK",
+      "target": "src/storage/storage.test.ts"
+    },
+    {
+      "id": "NFR2",
+      "status": "OK",
+      "target": "src/components/CardEditor.tsx"
+    }
+  ]
+}

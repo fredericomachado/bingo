@@ -95,6 +95,77 @@ describe('cards', () => {
   })
 })
 
+describe('card number', () => {
+  async function typeNumber({ user }: ReturnType<typeof openApp>, text: string) {
+    const input = screen.getByTestId('card-editor-number-input')
+    await user.clear(input)
+    await user.type(input, text)
+  }
+
+  it('FR1.1 FR1.5 shows a new number everywhere and keeps the BINGO without asking', async () => {
+    const app = openApp(threeCards({ drawn: TOP_ROW }))
+    await app.tap('card-2-edit-button')
+    await typeNumber(app, '27')
+    await app.tap('card-editor-save-button')
+
+    expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument()
+    expect(announcement()).toHaveTextContent('BINGO! Cards 27 and 3 win')
+    expect(cardOrder()).toEqual(['Card 27 BINGO', 'Card 3 BINGO', 'Card 1'])
+    expect(screen.getByTestId('card-27')).toHaveFocus()
+    expect(loadState().state.drawn).toEqual(TOP_ROW)
+
+    await app.tap('card-27-edit-button')
+    expect(screen.getByRole('heading', { name: 'Edit card 27' })).toBeVisible()
+  })
+
+  it('FR1.3 refuses a taken number, names it and keeps the entries', async () => {
+    const app = openApp(threeCards())
+    await app.tap('card-1-edit-button')
+    await typeNumber(app, '3')
+    await app.tap('card-editor-save-button')
+
+    expect(screen.getByTestId('card-editor-errors')).toHaveTextContent(
+      'Another card already has number 3.',
+    )
+    expect(screen.getByTestId('card-editor-number-input')).toHaveValue('3')
+    expect(screen.getByTestId('card-editor-square-0')).toHaveValue('7')
+    expect(loadState().state).toEqual(threeCards())
+  })
+
+  it('FR1.2 FR1.5 adds a card with a typed number, asking first after a BINGO', async () => {
+    const app = openApp(threeCards({ drawn: TOP_ROW }))
+    await app.tap('card-list-add-button')
+    expect(screen.getByTestId('card-editor-number-input')).toHaveValue('4')
+    await typeNumber(app, '27')
+    for (const [square, number] of cardNumbers().entries()) {
+      if (number === null) continue
+      await app.user.type(screen.getByTestId(`card-editor-square-${square}`), String(number))
+    }
+    await app.tap('card-editor-save-button')
+    expect(screen.getByRole('heading', { name: 'Add card 27?' })).toBeVisible()
+    await app.tap('confirm-dialog-confirm-button')
+
+    expect(cardOrder()).toEqual(['Card 1', 'Card 2', 'Card 3', 'Card 27'])
+    expect(loadState().state).toMatchObject({ nextCardId: 28, drawn: [] })
+  })
+
+  it('FR1.5 still asks when the squares change together with the number', async () => {
+    const app = openApp(threeCards({ drawn: TOP_ROW }))
+    await app.tap('card-2-edit-button')
+    await typeNumber(app, '27')
+    const square = screen.getByTestId('card-editor-square-0')
+    await app.user.clear(square)
+    await app.user.type(square, '15')
+    await app.tap('card-editor-save-button')
+    expect(screen.getByRole('heading', { name: 'Change card 2?' })).toBeVisible()
+    expect(loadState().state).toEqual(threeCards({ drawn: TOP_ROW }))
+
+    await app.tap('confirm-dialog-confirm-button')
+    expect(announcement()).toBeEmptyDOMElement()
+    expect(screen.getByTestId('card-27')).toHaveFocus()
+  })
+})
+
 describe('way to win', () => {
   it('FR2.1 FR2.5 uses a drawn shape, and asks for a square besides the centre', async () => {
     const { tap } = openApp(threeCards())

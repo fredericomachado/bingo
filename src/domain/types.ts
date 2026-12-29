@@ -20,7 +20,10 @@ export type WinRule =
 
 export interface AppState {
   cards: Card[]
-  /** The ID the next new card gets. It only grows, so a deleted ID is never reused. */
+  /**
+   * The ID suggested for the next new card. It only grows, so a deleted ID is
+   * never suggested, but the person can type it.
+   */
   nextCardId: number
   rule: WinRule
   /** The current match's numbers, in the order they were entered. */

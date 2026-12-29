@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createInitialState } from '../domain/match'
+import { createInitialState, editCard } from '../domain/match'
 import type { AppState, WinRule } from '../domain/types'
 import { cardNumbers } from '../test-helpers'
 import { loadState, saveState, STORAGE_KEY, UNREADABLE_KEY } from './storage'
@@ -109,5 +109,30 @@ describe('saving', () => {
 
     expect(saveState(savedState()).ok).toBe(false)
     expect(localStorage.getItem(STORAGE_KEY)).toBe('unreadable')
+  })
+})
+
+describe('card number', () => {
+  it('NFR1 loads data saved before card numbers could be changed, and keeps a new number', () => {
+    // The text itself, so a change of the saved format cannot go unnoticed.
+    const text =
+      '{"cards":[{"id":2,"numbers":[1,16,31,46,61,2,17,32,47,62,3,18,null,48,63,4,19,34,49,64,5,20,35,50,65]}],' +
+      '"nextCardId":4,"rule":{"kind":"shape","shape":"corners"},"drawn":[40,2]}'
+    localStorage.setItem(STORAGE_KEY, text)
+
+    const { state, problem } = loadState()
+    expect(problem).toBeNull()
+    expect(state).toEqual({
+      cards: [{ id: 2, numbers: cardNumbers() }],
+      nextCardId: 4,
+      rule: { kind: 'shape', shape: 'corners' },
+      drawn: [40, 2],
+    })
+
+    const renumbered = editCard({ ...state, drawn: [] }, 2, cardNumbers(), 27)
+    if (!renumbered.ok) throw new Error(renumbered.reason)
+    expect(saveState(renumbered.state)).toEqual({ ok: true })
+    expect(loadState()).toEqual({ state: renumbered.state, problem: null })
+    expect(loadState().state.cards[0].id).toBe(27)
   })
 })

@@ -16,6 +16,8 @@ Versions are those resolved in `package-lock.json`.
 | Tool | Version | Purpose |
 |---|---|---|
 | React, React DOM | 19.3.1 | UI |
+| tesseract.js, with tesseract.js-core | 7.0.0 | Reads digits from pictures, in a Web Worker |
+| @tesseract.js-data/eng | 1.0.0 | Trained data for the reader |
 | Vite | 8.4.6 | Dev server and bundler |
 | @vitejs/plugin-react | 6.4.0 | React support in Vite |
 | Vitest | 5.1.2 | Tests |
@@ -29,13 +31,15 @@ Versions are those resolved in `package-lock.json`.
 |---|---|
 | `npm run dev` | Vite dev server |
 | `npm run typecheck` | `tsc --noEmit`, tests included |
-| `npm run build` | Type check, then `vite build` |
+| `npm run build` | Type check, then `vite build`; output in `dist/` |
 | `npm run preview` | Serves the built files |
 | `npm test` | `vitest run` |
 
+`node src/scan/fixtures/make-fixtures.mjs` makes the test pictures again. It needs Google Chrome and is not part of any script or of CI.
+
 ## Build Configuration
 
-`vite.config.ts` sets relative asset paths (`base: './'`) and turns off the module-preload polyfill, so that the app makes no requests of its own. It sets no bundle-size limit, manual chunks, worker options or browser targets beyond Vite's defaults. The size of the built bundle was not measured.
+`vite.config.ts` sets relative asset paths (`base: './'`) and turns off the module-preload polyfill, so that the app requests nothing by itself until a card is scanned. A plugin in the same file publishes the reading files under `ocr/`; the build stops with a message if they are not installed. It sets no bundle-size limit, manual chunks or browser targets beyond Vite's defaults. The size of the built files was not measured.
 
 ## Infrastructure
 

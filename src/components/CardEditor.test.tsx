@@ -37,8 +37,8 @@ beforeEach(() => {
 function openEditor(card: Card | null = null) {
   const user = userEvent.setup()
   // The real card rules decide whether a card is accepted.
-  const onSave = vi.fn((numbers: (number | null)[]) => {
-    const result = addCard(createInitialState(), numbers)
+  const onSave = vi.fn((numbers: (number | null)[], newId: number | null) => {
+    const result = addCard(createInitialState(), numbers, newId)
     return result.ok ? null : result
   })
   render(<CardEditor card={card} cardId={card?.id ?? 1} onSave={onSave} onCancel={() => {}} />)
@@ -72,7 +72,7 @@ describe('scanning a card', () => {
     expect(check()).toHaveFocus()
     expect(onSave).not.toHaveBeenCalled()
     await tap('card-editor-save-button')
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(PAPER_CARD)
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(PAPER_CARD, card?.id ?? 1)
   })
 
   it('FR6.2 keeps the typed numbers when the scan is cancelled', async () => {
@@ -83,6 +83,46 @@ describe('scanning a card', () => {
     expect(square(0)).toHaveValue('7')
     expect(screen.queryByTestId('card-editor-check')).toBeNull()
     expect(screen.getByTestId('card-editor-scan-button')).toHaveFocus()
+  })
+})
+
+describe('card number', () => {
+  const numberInput = () => screen.getByRole('textbox', { name: 'Card number' })
+
+  it('FR1.1 FR1.2 NFR2 has a labelled field with the current number and a number keypad', () => {
+    openEditor({ id: 4, numbers: cardNumbers() })
+    expect(numberInput()).toHaveValue('4')
+    expect(numberInput()).toHaveAttribute('inputmode', 'numeric')
+    expect(numberInput()).toBeValid()
+    expect(numberInput()).not.toHaveAccessibleDescription()
+  })
+
+  it.each(['', 'A7', '2.5', '0', '1000000'])(
+    'FR1.4 NFR2 refuses "%s" and describes the problem on the field',
+    async (text) => {
+      const { user, tap } = openEditor({ id: 4, numbers: cardNumbers() })
+      await user.clear(numberInput())
+      if (text) await user.type(numberInput(), text)
+      await tap('card-editor-save-button')
+
+      expect(numberInput()).toBeInvalid()
+      expect(numberInput()).toHaveValue(text)
+      expect(numberInput()).toHaveAccessibleDescription(
+        /Correct the card number\..*Card number: Type a whole number from 1 to 999999\./,
+      )
+      expect(screen.getByRole('alert')).toHaveTextContent('from 1 to 999999')
+      expect(square(0)).toBeValid()
+    },
+  )
+
+  it('FR1.2 keeps the typed number when a card is scanned', async () => {
+    const { user, scan, tap, onSave } = openEditor()
+    await user.clear(numberInput())
+    await user.type(numberInput(), '0027')
+    await scan()
+    expect(numberInput()).toHaveValue('0027')
+    await tap('card-editor-save-button')
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(PAPER_CARD, 27)
   })
 })
 

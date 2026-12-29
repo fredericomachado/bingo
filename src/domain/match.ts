@@ -1,6 +1,6 @@
 import { checkCard, MAX_NUMBER, type SquareError } from './card'
 import { findRuleProblem, winningSquares } from './rules'
-import type { AppState, WinRule } from './types'
+import type { AppState, Card, WinRule } from './types'
 
 export type MatchStatus =
   /** No number entered yet. */
@@ -16,9 +16,19 @@ export interface Winner {
 }
 
 /** A refused action says why and leaves the state it was given as it was. */
-export type ActionResult =
-  | { ok: true; state: AppState }
-  | { ok: false; reason: string; errors?: SquareError[] }
+export type ActionResult = { ok: true; state: AppState } | Refusal
+
+export interface Refusal {
+  ok: false
+  reason: string
+  /** A card's wrong squares. */
+  errors?: SquareError[]
+  /** What is wrong with a card's number. */
+  cardIdProblem?: string
+}
+
+/** Card numbers have up to 6 digits. */
+export const MAX_CARD_ID = 999_999
 
 const LOCKED_REASON = 'Cards and the way to win are locked until this match ends.'
 
@@ -53,39 +63,78 @@ function changeSetup(state: AppState, change: Partial<AppState>): ActionResult {
   return { ok: true, state: { ...startNewMatch(state), ...change } }
 }
 
-function refuse(reason: string, errors?: SquareError[]): ActionResult {
-  return errors ? { ok: false, reason, errors } : { ok: false, reason }
+function refuse(reason: string): Refusal {
+  return { ok: false, reason }
 }
 
-const WRONG_SQUARES_REASON = 'The card is not saved. Correct the marked squares.'
+/** Says why a card cannot have this ID, or returns `null` when it can. */
+function findCardIdProblem(id: number, otherCards: readonly Card[]): string | null {
+  if (!Number.isInteger(id) || id < 1 || id > MAX_CARD_ID) {
+    return `Type a whole number from 1 to ${MAX_CARD_ID}.`
+  }
+  return otherCards.some((card) => card.id === id) ? `Another card already has number ${id}.` : null
+}
 
-export function addCard(state: AppState, numbers: readonly (number | null)[]): ActionResult {
-  if (matchStatus(state) === 'playing') return refuse(LOCKED_REASON)
+/** Checks a card's ID and squares together, so one refusal names every problem. */
+function checkEntries(
+  id: number | null,
+  numbers: readonly (number | null)[],
+  otherCards: readonly Card[],
+): { ok: true; card: Card } | Refusal {
+  const cardId = id ?? Number.NaN
+  const cardIdProblem = findCardIdProblem(cardId, otherCards)
   const check = checkCard(numbers)
-  if (!check.ok) return refuse(WRONG_SQUARES_REASON, check.errors)
-
-  const card = { id: state.nextCardId, numbers: check.numbers }
-  return changeSetup(state, { cards: [...state.cards, card], nextCardId: card.id + 1 })
+  if (cardIdProblem === null) {
+    if (check.ok) return { ok: true, card: { id: cardId, numbers: check.numbers } }
+    const reason = 'The card is not saved. Correct the marked squares.'
+    return { ok: false, reason, errors: check.errors }
+  }
+  if (check.ok) {
+    return { ok: false, reason: 'The card is not saved. Correct the card number.', cardIdProblem }
+  }
+  const reason = 'The card is not saved. Correct the card number and the marked squares.'
+  return { ok: false, reason, errors: check.errors, cardIdProblem }
 }
 
+/** `id` is the typed card number: `null` when empty, `NaN` when it is not a whole number. */
+export function addCard(
+  state: AppState,
+  numbers: readonly (number | null)[],
+  id: number | null = state.nextCardId,
+): ActionResult {
+  if (matchStatus(state) === 'playing') return refuse(LOCKED_REASON)
+  const check = checkEntries(id, numbers, state.cards)
+  if (!check.ok) return check
+
+  return changeSetup(state, {
+    cards: [...state.cards, check.card],
+    nextCardId: Math.max(state.nextCardId, check.card.id + 1),
+  })
+}
+
+/** `newId` is the typed card number, as in `addCard`. Changing only that keeps the match. */
 export function editCard(
   state: AppState,
   cardId: number,
   numbers: readonly (number | null)[],
+  newId: number | null = cardId,
 ): ActionResult {
   if (matchStatus(state) === 'playing') return refuse(LOCKED_REASON)
   const current = state.cards.find((card) => card.id === cardId)
   if (!current) return refuse(`There is no card ${cardId}.`)
-  const check = checkCard(numbers)
-  if (!check.ok) return refuse(WRONG_SQUARES_REASON, check.errors)
-  if (check.numbers.every((number, square) => number === current.numbers[square])) {
-    return { ok: true, state }
-  }
+  const otherCards = state.cards.filter((card) => card !== current)
+  const check = checkEntries(newId, numbers, otherCards)
+  if (!check.ok) return check
 
-  const cards = state.cards.map((card) =>
-    card.id === cardId ? { id: cardId, numbers: check.numbers } : card,
-  )
-  return changeSetup(state, { cards })
+  const { card } = check
+  const hasSameNumbers = card.numbers.every((number, square) => number === current.numbers[square])
+  if (hasSameNumbers && card.id === cardId) return { ok: true, state }
+
+  const change = {
+    cards: state.cards.map((other) => (other === current ? card : other)),
+    nextCardId: Math.max(state.nextCardId, card.id + 1),
+  }
+  return hasSameNumbers ? { ok: true, state: { ...state, ...change } } : changeSetup(state, change)
 }
 
 export function deleteCard(state: AppState, cardId: number): ActionResult {

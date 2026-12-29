@@ -65,6 +65,83 @@ describe('cards', () => {
   })
 })
 
+describe('card number', () => {
+  const ids = (state: AppState) => state.cards.map((card) => card.id)
+
+  it('FR1.1 changes the number and keeps the squares and the place in the list', () => {
+    const before = stateWithCards(3)
+    const after = accept(editCard(before, 2, before.cards[1].numbers, 27))
+    expect(ids(after)).toEqual([1, 27, 3])
+    expect(after.cards[1].numbers).toEqual(before.cards[1].numbers)
+  })
+
+  it('FR1.2 gives a new card the typed number', () => {
+    expect(ids(accept(addCard(stateWithCards(1), cardNumbers(), 27)))).toEqual([1, 27])
+  })
+
+  it('FR1.3 refuses a number that another card has, and names it', () => {
+    const state = stateWithCards(3)
+    const refusal = {
+      ok: false,
+      reason: 'The card is not saved. Correct the card number.',
+      cardIdProblem: 'Another card already has number 3.',
+    }
+    expect(addCard(state, cardNumbers(), 3)).toEqual(refusal)
+    expect(editCard(state, 2, cardNumbers(), 3)).toEqual(refusal)
+  })
+
+  it.each([null, Number.NaN, 1.5, 0, -1, 1_000_000])('FR1.4 refuses %s as a number', (id) => {
+    const state = stateWithCards(1)
+    const refusal = { ok: false, cardIdProblem: 'Type a whole number from 1 to 999999.' }
+    expect(addCard(state, cardNumbers(), id)).toMatchObject(refusal)
+    expect(editCard(state, 1, cardNumbers(), id)).toMatchObject(refusal)
+  })
+
+  it('FR1.4 accepts both ends of the range', () => {
+    const state = accept(addCard(createInitialState(), cardNumbers(), 999_999))
+    expect(ids(accept(addCard(state, cardNumbers(), 1)))).toEqual([999_999, 1])
+  })
+
+  it('FR1.4 reports a wrong number and wrong squares together', () => {
+    expect(addCard(stateWithCards(1), cardNumbers({ 0: 99 }), 1)).toEqual({
+      ok: false,
+      reason: 'The card is not saved. Correct the card number and the marked squares.',
+      errors: [{ square: 0, problem: 'out-of-range' }],
+      cardIdProblem: 'Another card already has number 1.',
+    })
+  })
+
+  it('FR1.5 keeps a finished match when only the number changes', () => {
+    const finished = enterAll(stateWithCards(2), CARD_1_TOP_ROW)
+    const renumbered = accept(editCard(finished, 1, cardNumbers(), 27))
+    expect(renumbered.drawn).toEqual(CARD_1_TOP_ROW)
+    expect(winnerIds(renumbered)).toEqual([27])
+
+    const changed = accept(editCard(finished, 1, cardNumbers({ 0: 15 }), 27))
+    expect(changed.drawn).toEqual([])
+  })
+
+  it('FR1.6 refuses a new number during a match', () => {
+    const playing = enterAll(stateWithCards(1), [1])
+    expect(editCard(playing, 1, cardNumbers(), 27).ok).toBe(false)
+  })
+
+  it('FR1.7 suggests a number above every number used so far', () => {
+    const renumbered = accept(editCard(stateWithCards(2), 1, cardNumbers(), 27))
+    expect(renumbered.nextCardId).toBe(28)
+
+    const lowered = accept(editCard(renumbered, 27, cardNumbers(), 5))
+    expect(lowered.nextCardId).toBe(28)
+    expect(accept(addCard(lowered, cardNumbers(), 9)).nextCardId).toBe(28)
+  })
+
+  it('FR1.7 accepts the typed number of a deleted card without suggesting it', () => {
+    const deleted = accept(deleteCard(stateWithCards(3), 3))
+    expect(deleted.nextCardId).toBe(4)
+    expect(ids(accept(addCard(deleted, cardNumbers(), 3)))).toEqual([1, 2, 3])
+  })
+})
+
 describe('playing', () => {
   it('FR2.1 has one way to win at a time, and refuses an unusable one', () => {
     const state = accept(setRule(createInitialState(), { kind: 'hits', count: 6 }))

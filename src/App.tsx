@@ -67,24 +67,28 @@ export function App() {
     setView({ name: 'match' })
   }
 
-  /** Keeps a card or rule change, asking first when it would discard a finished match. */
+  /** Keeps a card or rule change, asking first when it clears a finished match. */
   function changeSetup(next: AppState, title: string, focusId: string) {
     const finish = () => {
       commit(next)
       showMatch(focusId)
     }
-    if (status === 'finished' && next !== state) {
+    if (status === 'finished' && next.drawn.length === 0) {
       ask(title, DISCARD_WARNING, 'Save and start new match', finish)
     } else {
       finish()
     }
   }
 
-  function handleSaveCard(card: Card | null, numbers: (number | null)[]): CardRefusal | null {
-    const result = card ? editCard(state, card.id, numbers) : addCard(state, numbers)
+  function handleSaveCard(
+    card: Card | null,
+    numbers: (number | null)[],
+    newId: number | null,
+  ): CardRefusal | null {
+    const result = card ? editCard(state, card.id, numbers, newId) : addCard(state, numbers, newId)
     if (!result.ok) return result
-    if (card) changeSetup(result.state, `Change card ${card.id}?`, `card-${card.id}`)
-    else changeSetup(result.state, `Add card ${state.nextCardId}?`, 'card-list-add')
+    if (card) changeSetup(result.state, `Change card ${card.id}?`, `card-${newId}`)
+    else changeSetup(result.state, `Add card ${newId}?`, 'card-list-add')
     return null
   }
 
@@ -101,7 +105,7 @@ export function App() {
     const warning = status === 'finished' ? ` ${DISCARD_WARNING}` : ''
     ask(
       `Delete card ${card.id}?`,
-      `The card cannot be brought back, and its ID is not used again.${warning}`,
+      `The card cannot be brought back.${warning}`,
       'Delete card',
       () => commit(result.state),
     )
@@ -172,7 +176,7 @@ export function App() {
             <CardEditor
               card={view.card}
               cardId={view.card?.id ?? state.nextCardId}
-              onSave={(numbers) => handleSaveCard(view.card, numbers)}
+              onSave={(numbers, newId) => handleSaveCard(view.card, numbers, newId)}
               onCancel={() => showMatch(view.card ? `card-${view.card.id}` : 'card-list-add')}
             />
           )}

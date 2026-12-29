@@ -13,15 +13,19 @@ import { CardScanner } from './CardScanner'
 export interface CardRefusal {
   reason: string
   errors?: SquareError[]
+  cardIdProblem?: string
 }
 
 export interface CardEditorProps {
   /** The card to change, or `null` for a new one. */
   card: Card | null
-  /** The ID the card has or will get. */
+  /** The ID the card has, or the one suggested for a new card. */
   cardId: number
-  /** Returns why the card was refused, or `null` when it was accepted. */
-  onSave: (numbers: (number | null)[]) => CardRefusal | null
+  /**
+   * Receives the squares and the typed card number. Returns why the card was
+   * refused, or `null` when it was accepted.
+   */
+  onSave: (numbers: (number | null)[], newId: number | null) => CardRefusal | null
   onCancel: () => void
 }
 
@@ -60,6 +64,7 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
   const [entries, setEntries] = useState(() =>
     Array.from({ length: 25 }, (_, square) => card?.numbers[square]?.toString() ?? ''),
   )
+  const [idEntry, setIdEntry] = useState(String(cardId))
   const [refusal, setRefusal] = useState<CardRefusal | null>(null)
   const [isScanning, setIsScanning] = useState(false)
   /** The squares to check after a scan, or `null` when no card was scanned. */
@@ -91,7 +96,7 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    setRefusal(onSave(entries.map(parseWholeNumber)))
+    setRefusal(onSave(entries.map(parseWholeNumber), parseWholeNumber(idEntry)))
   }
 
   function renderSquare(square: number) {
@@ -134,8 +139,22 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
       <h2 id="card-editor-title" tabIndex={-1}>
         {card ? `Edit card ${cardId}` : `New card ${cardId}`}
       </h2>
+      <label className="field">
+        Card number
+        <input
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          aria-invalid={refusal?.cardIdProblem !== undefined}
+          aria-describedby={refusal?.cardIdProblem ? 'card-editor-errors' : undefined}
+          value={idEntry}
+          onChange={(event) => setIdEntry(event.target.value)}
+          data-testid="card-editor-number-input"
+        />
+      </label>
       <p className="hint">
-        Scan the paper card with the camera, or type its 24 numbers. A scan replaces every number.
+        Scan the paper card with the camera, or type its 24 numbers. A scan replaces all 24 numbers
+        and keeps the card number.
       </p>
       <button
         id="card-editor-scan"
@@ -176,6 +195,11 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
           <div className="message error">
             <p>{refusal.reason}</p>
             <ul>
+              {refusal.cardIdProblem && (
+                <li>
+                  <strong>Card number:</strong> {refusal.cardIdProblem}
+                </li>
+              )}
               {groupErrors(refusal.errors ?? []).map(([text, squares]) => (
                 <li key={text}>
                   <strong>{text}:</strong> {squares}
