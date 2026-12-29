@@ -6,5 +6,13 @@
     "scope": "express",
     "status": "in-flight",
     "request": "ffa39dee"
+  },
+  {
+    "uuid": "01a2c2bd-ddd8-7188-91c3-51f303933969",
+    "slug": "camera-card-scan",
+    "dirName": "261229-camera-card-scan",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "7b7ffaca"
   }
 ]

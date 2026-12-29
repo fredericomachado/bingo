@@ -8,6 +8,7 @@ import {
   squareName,
 } from '../domain/card'
 import type { Card } from '../domain/types'
+import { CardScanner } from './CardScanner'
 
 export interface CardRefusal {
   reason: string
@@ -48,15 +49,45 @@ function groupErrors(errors: readonly SquareError[]): [string, string][] {
   return [...groups].map(([text, squares]) => [text, squares.join(', ')])
 }
 
+/** Says what is left to check after a scan. The reader can be sure and still be wrong. */
+function describeCheck(unsureCount: number): string {
+  if (unsureCount === 0) return 'No squares are marked. Compare the numbers with the paper card.'
+  const marked = unsureCount === 1 ? '1 yellow square' : `${unsureCount} yellow squares`
+  return `Check the ${marked}, then compare the rest with the paper card.`
+}
+
 export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) {
   const [entries, setEntries] = useState(() =>
     Array.from({ length: 25 }, (_, square) => card?.numbers[square]?.toString() ?? ''),
   )
   const [refusal, setRefusal] = useState<CardRefusal | null>(null)
-  const titleRef = useRef<HTMLHeadingElement>(null)
+  const [isScanning, setIsScanning] = useState(false)
+  /** The squares to check after a scan, or `null` when no card was scanned. */
+  const [unsure, setUnsure] = useState<ReadonlySet<number> | null>(null)
+  const returnFocusId = useRef('card-editor-title')
   const errorBySquare = new Map(refusal?.errors?.map((error) => [error.square, error]))
 
-  useEffect(() => titleRef.current?.focus(), [])
+  // On opening, and on coming back from the scanner, show the person where they are.
+  useEffect(() => {
+    if (!isScanning) document.getElementById(returnFocusId.current)?.focus()
+  }, [isScanning])
+
+  function closeScanner(focusId: string) {
+    returnFocusId.current = focusId
+    setIsScanning(false)
+  }
+
+  function handleRead(scanned: string[], squaresToCheck: ReadonlySet<number>) {
+    setEntries(scanned)
+    setUnsure(squaresToCheck)
+    setRefusal(null)
+    closeScanner('card-editor-check')
+  }
+
+  function handleChange(square: number, value: string) {
+    setEntries((current) => current.map((entry, i) => (i === square ? value : entry)))
+    setUnsure((current) => current && new Set([...current].filter((other) => other !== square)))
+  }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -72,6 +103,8 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
       )
     }
     const error = errorBySquare.get(square)
+    // A refused save is the more pressing problem, so its red replaces the yellow.
+    const isUnsure = !error && unsure?.has(square)
     return (
       <input
         key={square}
@@ -80,24 +113,53 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
         autoComplete="off"
         aria-label={squareName(square)}
         aria-invalid={error !== undefined}
-        aria-describedby={error && 'card-editor-errors'}
+        aria-describedby={
+          error ? 'card-editor-errors' : isUnsure ? 'card-editor-unsure' : undefined
+        }
         title={error && describeProblem(error)}
+        className={isUnsure ? 'unsure' : undefined}
         value={entries[square]}
-        onChange={(event) => {
-          const { value } = event.target
-          setEntries((current) => current.map((entry, i) => (i === square ? value : entry)))
-        }}
+        onChange={(event) => handleChange(square, event.target.value)}
         data-testid={`card-editor-square-${square}`}
       />
     )
   }
 
+  if (isScanning) {
+    return <CardScanner onRead={handleRead} onCancel={() => closeScanner('card-editor-scan')} />
+  }
+
   return (
     <form className="panel" onSubmit={handleSubmit} noValidate data-testid="card-editor">
-      <h2 ref={titleRef} tabIndex={-1}>
+      <h2 id="card-editor-title" tabIndex={-1}>
         {card ? `Edit card ${cardId}` : `New card ${cardId}`}
       </h2>
-      <p className="hint">Type the 24 numbers as they are on the paper card.</p>
+      <p className="hint">
+        Scan the paper card with the camera, or type its 24 numbers. A scan replaces every number.
+      </p>
+      <button
+        id="card-editor-scan"
+        type="button"
+        onClick={() => setIsScanning(true)}
+        data-testid="card-editor-scan-button"
+      >
+        Scan card
+      </button>
+      <div role="status">
+        {unsure && (
+          <p
+            id="card-editor-check"
+            tabIndex={-1}
+            className="message check"
+            data-testid="card-editor-check"
+          >
+            {describeCheck([...unsure].filter((square) => !errorBySquare.has(square)).length)}
+          </p>
+        )}
+      </div>
+      <span id="card-editor-unsure" hidden>
+        Needs a check
+      </span>
       <div className="editor-grid">
         {COLUMN_RANGES.map(({ letter, min, max }) => (
           <div key={letter} className="editor-heading">

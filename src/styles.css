@@ -139,6 +139,11 @@ input[type='text'] {
   background: var(--surface);
 }
 
+input[type='text'].unsure {
+  border: 2px dashed var(--ink);
+  background: var(--win);
+}
+
 input[aria-invalid='true'] {
   border: 2px solid var(--error);
   background: var(--error-surface);
@@ -172,6 +177,11 @@ h2:focus {
   border: 1px solid var(--error);
   background: var(--error-surface);
   color: var(--error);
+}
+
+.message.check {
+  border: 1px solid var(--ink);
+  background: var(--page);
 }
 
 .app > .message,
@@ -357,6 +367,40 @@ h2:focus {
   border-radius: 8px;
   background: var(--page);
   color: var(--soft-ink);
+}
+
+/* Card scanner */
+.scan-view {
+  position: relative;
+  /* Leaves room for the buttons when the phone is held sideways. */
+  width: min(100%, 420px, 65vh);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--ink);
+}
+
+/* `frameInPicture` relies on this fit to find the frame in the camera picture. */
+.scan-view video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scan-frame {
+  position: absolute;
+  inset: 8%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  outline: 3px solid var(--win);
+  box-shadow: 0 0 0 100vmax rgb(20 33 61 / 45%);
+}
+
+.scan-frame span {
+  border: 1px solid rgb(255 209 102 / 70%);
 }
 
 /* How to win */

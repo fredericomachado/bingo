@@ -3,7 +3,8 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
 
 beforeEach(() => {
-  localStorage.clear()
+  // Absent in the tests that run without a browser environment.
+  globalThis.localStorage?.clear()
 })
 
 afterEach(() => {
