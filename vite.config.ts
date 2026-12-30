@@ -81,7 +81,8 @@ export default defineConfig({
   plugins: [react(), readingFiles()],
   build: {
     // The polyfill would add a fetch() call when the app opens. The only files the
-    // app asks for by itself are the reading files, when a card is first scanned.
+    // app asks for by itself are the reading files, when a card is first scanned,
+    // and Google's script, once the visitor has accepted being counted.
     modulePreload: false,
   },
   test: {

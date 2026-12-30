@@ -1,11 +1,18 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Analytics } from './analytics/analytics'
+import { CONSENT_KEY, loadConsent, saveConsent } from './analytics/consent'
 import { App } from './App'
 import { createInitialState } from './domain/match'
 import type { AppState } from './domain/types'
+import { openCamera } from './scan/camera'
+import { openReader } from './scan/reader'
 import { loadState, saveState, STORAGE_KEY } from './storage/storage'
 import { cardNumbers } from './test-helpers'
+
+vi.mock('./scan/camera')
+vi.mock('./scan/reader')
 
 const TOP_ROW = [1, 16, 31, 46, 61]
 
@@ -24,10 +31,10 @@ function threeCards(overrides: Partial<AppState> = {}): AppState {
 }
 
 /** Opens the app with the given data already saved on the phone. */
-function openApp(state?: AppState) {
+function openApp(state?: AppState, analytics?: Analytics) {
   if (state) saveState(state)
   const user = userEvent.setup()
-  const { unmount } = render(<App />)
+  const { unmount } = render(<App analytics={analytics} />)
   return {
     user,
     tap: (testId: string) => user.click(screen.getByTestId(testId)),
@@ -35,7 +42,7 @@ function openApp(state?: AppState) {
       user.type(screen.getByTestId('match-panel-number-input'), `${number}{Enter}`),
     reload: () => {
       unmount()
-      render(<App />)
+      render(<App analytics={analytics} />)
     },
   }
 }
@@ -318,5 +325,170 @@ describe('saving', () => {
     openApp()
     expect(screen.getByTestId('app-load-problem')).toHaveTextContent('could not be read')
     expect(localStorage.getItem(STORAGE_KEY)).toBe('not readable')
+  })
+})
+
+describe('analytics', () => {
+  /** Opens the app as on the published site, with counting that only takes notes. */
+  function openLiveApp(state?: AppState) {
+    const analytics = { isAvailable: true, start: vi.fn(), stop: vi.fn(), count: vi.fn() }
+    const app = openApp(state, analytics)
+    return { ...app, analytics, countedActions: () => analytics.count.mock.calls.flat() }
+  }
+
+  type LiveApp = ReturnType<typeof openLiveApp>
+
+  const banner = () => screen.queryByTestId('consent-banner')
+
+  async function typeNewCard({ user, tap }: LiveApp) {
+    await tap('card-list-add-button')
+    for (const [square, number] of cardNumbers().entries()) {
+      if (number === null) continue
+      await user.type(screen.getByTestId(`card-editor-square-${square}`), String(number))
+    }
+    await tap('card-editor-save-button')
+  }
+
+  it.each([
+    ['accept', 'accepted', 'start', 'stop'],
+    ['refuse', 'refused', 'stop', 'start'],
+  ] as const)(
+    'FR1.1 FR1.3 asks until the visitor taps %s, and not again after a reload',
+    async (button, choice, called, notCalled) => {
+      const { tap, reload, analytics } = openLiveApp()
+      expect(banner()).toBeVisible()
+      expect(analytics.start).not.toHaveBeenCalled()
+
+      await tap(`consent-banner-${button}-button`)
+      expect(banner()).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Bingo Cards' })).toHaveFocus()
+      expect(loadConsent()?.choice).toBe(choice)
+      expect(analytics[called]).toHaveBeenCalledOnce()
+
+      reload()
+      expect(banner()).not.toBeInTheDocument()
+      expect(analytics[called]).toHaveBeenCalledTimes(2)
+      expect(analytics[notCalled]).not.toHaveBeenCalled()
+    },
+  )
+
+  it('FR1.5 plays a match while the banner is showing', async () => {
+    const { enter } = openLiveApp(threeCards({ drawn: TOP_ROW.slice(0, 4) }))
+    await enter(61)
+    expect(announcement()).toHaveTextContent('BINGO! Cards 2 and 3 win')
+    expect(banner()).toBeVisible()
+  })
+
+  it('FR1.4 FR3.1 changes the choice on the privacy page, and goes back to where it was', async () => {
+    saveConsent('accepted')
+    const { tap, analytics } = openLiveApp()
+    await tap('app-privacy-button')
+    expect(screen.getByRole('status')).toHaveTextContent('You accepted')
+
+    await tap('privacy-page-refuse-button')
+    expect(screen.getByRole('status')).toHaveTextContent('You refused')
+    expect(loadConsent()?.choice).toBe('refused')
+    expect(analytics.stop).toHaveBeenCalledOnce()
+
+    await tap('privacy-page-back-button')
+    expect(screen.getByTestId('app-privacy-button')).toHaveFocus()
+  })
+
+  it('FR1.1 FR3.1 opens the privacy page from the banner without choosing', async () => {
+    const { tap } = openLiveApp()
+    await tap('consent-banner-privacy-button')
+    await tap('privacy-page-back-button')
+    expect(screen.getByTestId('consent-banner-privacy-button')).toHaveFocus()
+
+    await tap('consent-banner-privacy-button')
+    await tap('privacy-page-accept-button')
+    await tap('privacy-page-back-button')
+    expect(banner()).not.toBeInTheDocument()
+    expect(screen.getByTestId('app-privacy-button')).toHaveFocus()
+  })
+
+  it('FR1.4 stops counting here when the visitor refuses in another tab', () => {
+    saveConsent('accepted')
+    const { analytics } = openLiveApp()
+    saveConsent('refused')
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: CONSENT_KEY }))
+    })
+    expect(analytics.stop).toHaveBeenCalledOnce()
+  })
+
+  it('FR2.2 counts a typed card once, when it is saved, and not an edited one', async () => {
+    const app = openLiveApp(threeCards({ drawn: TOP_ROW }))
+    await typeNewCard(app)
+    await app.tap('confirm-dialog-cancel-button')
+    expect(app.countedActions()).toEqual([])
+
+    await app.tap('card-editor-save-button')
+    await app.tap('confirm-dialog-confirm-button')
+    expect(app.countedActions()).toEqual(['card_typed'])
+
+    await app.tap('card-1-edit-button')
+    await app.tap('card-editor-save-button')
+    expect(app.countedActions()).toEqual(['card_typed'])
+  })
+
+  it('FR2.2 counts a scanned card as scanned', async () => {
+    const picture = { width: 1, height: 1, data: new Uint8Array(1) }
+    vi.mocked(openCamera).mockResolvedValue({
+      ok: true,
+      camera: { show: () => {}, takePicture: () => picture, stop: () => {} },
+    })
+    const readings = cardNumbers().map((number) => ({
+      text: number?.toString() ?? '',
+      confidence: 95,
+    }))
+    vi.mocked(openReader).mockReturnValue({
+      read: async () => ({ ok: true, readings }),
+      close: () => {},
+    })
+
+    const { tap, countedActions } = openLiveApp()
+    await tap('card-list-add-button')
+    await tap('card-editor-scan-button')
+    await vi.waitFor(() => expect(openReader).toHaveBeenCalled())
+    fireEvent.loadedData(screen.getByTestId('card-scanner-video'))
+    await tap('card-scanner-take-button')
+    await screen.findByTestId('card-editor')
+    expect(countedActions()).toEqual([])
+    await tap('card-editor-save-button')
+    expect(countedActions()).toEqual(['card_scanned'])
+  })
+
+  it('FR2.2 FR2.3 counts a match and its BINGO once, also after corrections', async () => {
+    const { tap, enter, countedActions } = openLiveApp(threeCards())
+    await enter(1)
+    await tap('drawn-number-1-remove-button')
+    for (const number of TOP_ROW) await enter(number)
+    await tap('drawn-number-61-remove-button')
+    await enter(61)
+    expect(countedActions()).toEqual(['match_started', 'bingo'])
+
+    await tap('match-panel-new-match-button')
+    await enter(40)
+    expect(countedActions()).toEqual(['match_started', 'bingo', 'match_started'])
+  })
+
+  it.each([
+    ['in progress', [40], []],
+    ['already won', TOP_ROW, []],
+    ['one number from a BINGO', TOP_ROW.slice(0, 4), ['bingo']],
+  ])('FR2.2 does not count again a match %s when the app opens', async (_name, drawn, expected) => {
+    const { tap, enter, countedActions } = openLiveApp(threeCards({ drawn }))
+    const last = drawn.length === 4 ? 61 : drawn[drawn.length - 1]
+    if (drawn.length !== 4) await tap(`drawn-number-${last}-remove-button`)
+    await enter(last)
+    expect(countedActions()).toEqual(expected)
+  })
+
+  it('FR2.4 shows no banner and no privacy link where counting is unavailable', () => {
+    openApp()
+    expect(screen.getByTestId('match-panel')).toBeVisible()
+    expect(banner()).not.toBeInTheDocument()
+    expect(screen.queryByTestId('app-privacy-button')).not.toBeInTheDocument()
   })
 })

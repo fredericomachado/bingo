@@ -15,6 +15,7 @@ Versions and purposes are in [technology-stack.md](technology-stack.md).
 
 - GitHub Actions: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5` (pinned by major version tag)
 - GitHub Pages: hosting
+- The running app uses no other service.
 
 ## Internal Dependencies
 
@@ -45,12 +46,24 @@ There are no circular imports.
 ## Change Impact
 
 - `src/domain/card.ts` is the most widely used module (11 direct importers besides tests and test helpers).
-- `Card` and `AppState` are also the saved format: a change to them affects `storage.ts` and data already on people's phones. The key carries a version (`v1`), but there is no migration code.
+- `Card` and `AppState` are also the saved format: a change to them affects `storage.ts` and data already on people's phones. The key carries a version (`v1`), but there is no migration code. A test holds the saved text of the version before card numbers could be changed (`storage.test.ts:116-137`).
 - `CardEditor` has one user, `App`; `CardScanner` has one user, `CardEditor`.
-- **Card ID** (`Card.id`) is used by:
-  - `addCard`, `editCard`, `deleteCard` and `findWinners` in `match.ts`, to give, find and report cards
-  - the checks in `storage.ts` (see [api-documentation.md](api-documentation.md))
+- **Requests and stored data**: an earlier check script fails when the app contacts another site or stores anything besides the cards; see [code-quality-assessment.md](code-quality-assessment.md#browser-check-scripts).
+- **Card number** (`Card.id`) is used by:
+  - `addCard`, `editCard`, `deleteCard` and `findWinners` in `match.ts`, to check, find and report cards
+  - the checks in `storage.ts` (see [api-documentation.md](api-documentation.md#saved-data))
   - `App`, for the editor, confirmation titles and returning focus to `card-{id}`
+  - `CardEditor`, for its title and the "Card number" field
   - `CardList` and `CardGrid`, for the heading, React key, element ID, accessible labels and test IDs
   - `MatchPanel`, for the BINGO message
-  - The delete confirmation tells the person that an ID is not used again (`src/App.tsx:104`), and tests FR1.1 and FR1.4 in `match.test.ts` check the sequence and that rule.
+- **Text built outside the components** is used by:
+
+| Function or text | Used in |
+|---|---|
+| `squareName` | `CardEditor.tsx:51,119`, `RulePicker.tsx:129` |
+| `describeRule` | `MatchPanel.tsx:61`, `RulePicker.tsx:21,27,33,37` |
+| `SHAPES[…].label` | `RulePicker.tsx:40`, `rules.ts:79` |
+| `findRuleProblem` | `match.ts:158`, `storage.ts:58` |
+| Refusal `reason` | `App.tsx:97,116`, `CardEditor.tsx:196` |
+| Refusal `cardIdProblem` | `CardEditor.tsx:148-149,198-200` |
+| Storage `problem` and `reason` | `App.tsx:143-145` and `App.tsx:50` |

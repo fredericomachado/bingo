@@ -22,5 +22,21 @@
     "scope": "express",
     "status": "complete",
     "request": "cb0567cd"
+  },
+  {
+    "uuid": "01a2c360-18a2-797c-9e88-a3e4d44cb5dd",
+    "slug": "app-languages",
+    "dirName": "261229-app-languages",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "eccabf96"
+  },
+  {
+    "uuid": "01a2c360-48fd-702c-923f-03980232c0c1",
+    "slug": "visit-analytics",
+    "dirName": "261229-visit-analytics",
+    "scope": "express",
+    "status": "in-flight",
+    "request": "d90fad92"
   }
 ]

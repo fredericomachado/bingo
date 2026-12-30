@@ -72,7 +72,7 @@ describe('scanning a card', () => {
     expect(check()).toHaveFocus()
     expect(onSave).not.toHaveBeenCalled()
     await tap('card-editor-save-button')
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(PAPER_CARD, card?.id ?? 1)
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(PAPER_CARD, card?.id ?? 1, true)
   })
 
   it('FR6.2 keeps the typed numbers when the scan is cancelled', async () => {
@@ -122,7 +122,18 @@ describe('card number', () => {
     await scan()
     expect(numberInput()).toHaveValue('0027')
     await tap('card-editor-save-button')
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(PAPER_CARD, 27)
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(PAPER_CARD, 27, true)
+  })
+})
+
+describe('analytics: how a card was filled in', () => {
+  it('FR2.2 says that a card was not scanned when a scan was cancelled', async () => {
+    const card = { id: 4, numbers: cardNumbers() }
+    const { tap, onSave } = openEditor(card)
+    await tap('card-editor-scan-button')
+    await tap('card-scanner-cancel-button')
+    await tap('card-editor-save-button')
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(card.numbers, 4, false)
   })
 })
 

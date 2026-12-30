@@ -2,24 +2,23 @@
 
 ## Run Record
 
-- Date: 2026-12-29T17:55:25Z
-- Commit: bd599785d43cdcaf7cf2eb9dbf355d197085718b
+- Date: 2026-12-29T20:01:26Z
+- Commit: 98320a6bff0bd537653ffd7b6367dac17191dc50
+- Breadth: full rescan. Every hand-written file was read in full. `package-lock.json` was only searched for versions, and the four compressed test pictures (`src/scan/fixtures/*.pgm.gz`) were not opened. No test, build or program was run.
+- Merged with the notes saved by `visit-analytics` (2026-12-29T19:58:19Z, same commit). Its facts about the browser check scripts and earlier requirements were carried over without opening those records again.
 
 ## Scope of Analysis
 
 ```yaml
 scope_version: 1
-kind: partial
-intent: edit-card-number
-fingerprint: 5d61ff34dc601e291fd557761cc8c8ef4b0f64c3
+kind: full
+intent: app-languages
+fingerprint: 7c209f6a154ee73b39790a5a4559ecdd4adb49bc
 analyzed:
   paths:
-    - src/
-    - package.json
-    - index.html
-    - vite.config.ts
-    - .github/workflows/deploy.yml
+    - ./
   components:
+    - Page Shell
     - App
     - CardEditor
     - CardScanner
@@ -37,8 +36,5 @@ analyzed:
     - Publish Workflow
 shallow:
   paths:
-    - ./
     - package-lock.json
-    - tsconfig.json
-    - src/scan/fixtures/cards.json
 ```

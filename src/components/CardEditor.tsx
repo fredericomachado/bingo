@@ -22,10 +22,15 @@ export interface CardEditorProps {
   /** The ID the card has, or the one suggested for a new card. */
   cardId: number
   /**
-   * Receives the squares and the typed card number. Returns why the card was
-   * refused, or `null` when it was accepted.
+   * Receives the squares, the typed card number, and whether the squares were
+   * filled in by a scan. Returns why the card was refused, or `null` when it was
+   * accepted.
    */
-  onSave: (numbers: (number | null)[], newId: number | null) => CardRefusal | null
+  onSave: (
+    numbers: (number | null)[],
+    newId: number | null,
+    isScanned: boolean,
+  ) => CardRefusal | null
   onCancel: () => void
 }
 
@@ -96,7 +101,7 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    setRefusal(onSave(entries.map(parseWholeNumber), parseWholeNumber(idEntry)))
+    setRefusal(onSave(entries.map(parseWholeNumber), parseWholeNumber(idEntry), unsure !== null))
   }
 
   function renderSquare(square: number) {

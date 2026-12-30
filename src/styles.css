@@ -129,6 +129,20 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* A link, or a button that opens another screen: plain text, with the same height to tap. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--tap);
+  padding: 8px 0;
+  border: none;
+  background: none;
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 input[type='text'] {
   width: 100%;
   min-width: 0;
@@ -154,6 +168,7 @@ input[aria-invalid='true'] {
   outline-offset: 2px;
 }
 
+h1:focus,
 h2:focus {
   outline: none;
 }
@@ -469,6 +484,22 @@ h2:focus {
 .field {
   display: grid;
   gap: 4px;
+}
+
+/* Privacy */
+.privacy ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+
+footer {
+  display: grid;
+  justify-items: center;
+  padding-top: 12px;
+}
+
+footer .link {
+  justify-self: center;
 }
 
 /* Confirmation */
