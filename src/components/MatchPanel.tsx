@@ -1,8 +1,9 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { MAX_NUMBER, parseWholeNumber } from '../domain/card'
-import type { MatchStatus, Winner } from '../domain/match'
-import { describeRule } from '../domain/rules'
+import type { MatchStatus, RefusalReason, Winner } from '../domain/match'
 import type { WinRule } from '../domain/types'
+import { describeRefusal, describeRule } from '../i18n/describe'
+import { useLanguage } from '../i18n/LanguageProvider'
 
 export interface MatchPanelProps {
   rule: WinRule
@@ -10,22 +11,17 @@ export interface MatchPanelProps {
   status: MatchStatus
   winners: readonly Winner[]
   /** Returns why the number was refused, or `null` when it was accepted. */
-  onEnter: (number: number) => string | null
+  onEnter: (number: number) => RefusalReason | null
   onRemove: (number: number) => void
   onChangeRule: () => void
   onNewMatch: () => void
 }
 
-function announceWinners(winners: readonly Winner[]): string {
-  const ids = winners.map((winner) => String(winner.cardId))
-  if (ids.length === 1) return `Card ${ids[0]} wins`
-  return `Cards ${new Intl.ListFormat('en').format(ids)} win`
-}
-
 export function MatchPanel(props: MatchPanelProps) {
   const { rule, drawn, status, winners, onEnter, onRemove, onChangeRule, onNewMatch } = props
+  const { t } = useLanguage()
   const [text, setText] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<RefusalReason | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const isFinished = status === 'finished'
 
@@ -41,7 +37,7 @@ export function MatchPanel(props: MatchPanelProps) {
   return (
     <section className="panel" aria-labelledby="match-panel-title" data-testid="match-panel">
       <div className="panel-header">
-        <h2 id="match-panel-title">Match</h2>
+        <h2 id="match-panel-title">{t.matchPanel.title}</h2>
         <button
           type="button"
           onClick={() => {
@@ -52,36 +48,38 @@ export function MatchPanel(props: MatchPanelProps) {
           className={isFinished ? 'primary' : undefined}
           data-testid="match-panel-new-match-button"
         >
-          New match
+          {t.matchPanel.newMatch}
         </button>
       </div>
 
       <div className="panel-header">
         <p>
-          To win: <strong data-testid="match-panel-rule">{describeRule(rule)}</strong>
+          {t.matchPanel.toWin}{' '}
+          <strong data-testid="match-panel-rule">{describeRule(t, rule)}</strong>
         </p>
         <button
           id="match-panel-change-rule"
           type="button"
           onClick={onChangeRule}
           disabled={status === 'playing'}
-          aria-label="Change how to win"
+          aria-label={t.matchPanel.changeRule}
           data-testid="match-panel-change-rule-button"
         >
-          Change
+          {t.matchPanel.change}
         </button>
       </div>
 
       <div aria-live="assertive" aria-atomic="true" data-testid="match-panel-announcement">
         {isFinished && (
           <div className="bingo">
-            <strong>BINGO!</strong> <span>{announceWinners(winners)}</span>
+            <strong>{t.matchPanel.bingo}</strong>{' '}
+            <span>{t.matchPanel.winners(winners.map((winner) => winner.cardId))}</span>
           </div>
         )}
       </div>
 
       <form onSubmit={handleSubmit} noValidate>
-        <label htmlFor="match-panel-number">Drawn number (1 to {MAX_NUMBER})</label>
+        <label htmlFor="match-panel-number">{t.matchPanel.drawnNumber(MAX_NUMBER)}</label>
         <div className="number-entry">
           <input
             ref={inputRef}
@@ -106,27 +104,27 @@ export function MatchPanel(props: MatchPanelProps) {
             disabled={isFinished}
             data-testid="match-panel-enter-button"
           >
-            Enter
+            {t.matchPanel.enter}
           </button>
         </div>
         <div role="alert" id="match-panel-problem" data-testid="match-panel-problem">
-          {problem && <p className="message error">{problem}</p>}
+          {problem && <p className="message error">{describeRefusal(t, problem)}</p>}
         </div>
       </form>
-      {isFinished && (
-        <p className="hint">
-          This match is over. Start a new match, or remove a number that was entered by mistake.
-        </p>
-      )}
+      {isFinished && <p className="hint">{t.matchPanel.matchOver}</p>}
 
-      <h3>Numbers entered ({drawn.length})</h3>
-      <ul className="drawn" aria-label="Numbers entered, latest first" data-testid="drawn-numbers">
+      <h3>{t.matchPanel.numbersEntered(drawn.length)}</h3>
+      <ul
+        className="drawn"
+        aria-label={t.matchPanel.numbersLatestFirst}
+        data-testid="drawn-numbers"
+      >
         {[...drawn].reverse().map((number) => (
           <li key={number} data-testid={`drawn-number-${number}`}>
             <span>{number}</span>
             <button
               type="button"
-              aria-label={`Remove ${number}`}
+              aria-label={t.matchPanel.remove(number)}
               onClick={() => {
                 setProblem(null)
                 onRemove(number)

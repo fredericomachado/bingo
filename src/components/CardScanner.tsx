@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SQUARE_COUNT } from '../domain/card'
+import { useLanguage } from '../i18n/LanguageProvider'
 import { type Camera, type CameraProblem, openCamera } from '../scan/camera'
 import { frameInPicture, splitSquares } from '../scan/picture'
 import { type CardReader, openReader } from '../scan/reader'
@@ -15,28 +16,15 @@ export interface CardScannerProps {
 type Problem = CameraProblem | 'load-failed' | 'read-failed' | 'nothing-read'
 type Phase = 'starting' | 'live' | 'reading' | Problem
 
-const PROBLEMS: Record<Problem, string> = {
-  refused:
-    'The camera is not allowed. Allow it for this site in your browser settings, then try again.',
-  'no-camera': 'No camera was found, or another app is using it.',
-  'not-offered':
-    'This browser does not offer a camera here. Open the app at its https:// address, in an up-to-date browser.',
-  'load-failed':
-    'The software that reads the numbers could not be downloaded. Check your internet connection, then try again.',
-  'read-failed': 'Something went wrong while reading the numbers.',
-  'nothing-read':
-    'No number could be read. Fit the 25 squares into the frame, in good light, and hold the phone still.',
-}
-
-const PROGRESS: Partial<Record<Phase, string>> = {
-  starting: 'Starting the camera…',
-  reading:
-    'Reading the numbers… The first time takes longer, because the reading software is downloaded.',
+/** Gives the problem that ended the attempt, or `null` while it goes on. */
+function findProblem(phase: Phase): Problem | null {
+  return phase === 'starting' || phase === 'live' || phase === 'reading' ? null : phase
 }
 
 const SQUARES = Array.from({ length: SQUARE_COUNT }, (_, square) => square)
 
 export function CardScanner({ onRead, onCancel }: CardScannerProps) {
+  const { t } = useLanguage()
   const [attempt, setAttempt] = useState(0)
   const [phase, setPhase] = useState<Phase>('starting')
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -46,7 +34,7 @@ export function CardScanner({ onRead, onCancel }: CardScannerProps) {
   const cameraRef = useRef<Camera | null>(null)
   const readerRef = useRef<CardReader | null>(null)
 
-  const problem = phase in PROBLEMS ? PROBLEMS[phase as Problem] : null
+  const problem = findProblem(phase)
   const isViewOpen = phase === 'starting' || phase === 'live'
 
   // The button that was tapped is gone when the screen changes, so start from its title.
@@ -121,20 +109,18 @@ export function CardScanner({ onRead, onCancel }: CardScannerProps) {
   return (
     <section className="panel" aria-labelledby="card-scanner-title" data-testid="card-scanner">
       <h2 ref={titleRef} tabIndex={-1} id="card-scanner-title">
-        Scan card
+        {t.cardScanner.title}
       </h2>
       {isViewOpen && (
         <>
-          <p className="hint">
-            Fit only the 25 squares into the frame, without the letters above them.
-          </p>
+          <p className="hint">{t.cardScanner.hint}</p>
           <div ref={viewRef} className="scan-view">
             <video
               ref={videoRef}
               autoPlay
               muted
               playsInline
-              aria-label="Live view of the camera"
+              aria-label={t.cardScanner.liveView}
               onLoadedData={() => setPhase('live')}
               data-testid="card-scanner-video"
             />
@@ -147,14 +133,14 @@ export function CardScanner({ onRead, onCancel }: CardScannerProps) {
         </>
       )}
       <div role="status" data-testid="card-scanner-progress">
-        {PROGRESS[phase] && <p>{PROGRESS[phase]}</p>}
+        {(phase === 'starting' || phase === 'reading') && <p>{t.cardScanner[phase]}</p>}
       </div>
       <div role="alert" data-testid="card-scanner-problem">
-        {problem && <p className="message error">{problem}</p>}
+        {problem && <p className="message error">{t.cardScanner.problems[problem]}</p>}
       </div>
       <div className="button-row">
         <button type="button" onClick={onCancel} data-testid="card-scanner-cancel-button">
-          {problem ? 'Type the numbers' : 'Cancel'}
+          {problem ? t.cardScanner.typeNumbers : t.cancel}
         </button>
         {isViewOpen && (
           <button
@@ -164,7 +150,7 @@ export function CardScanner({ onRead, onCancel }: CardScannerProps) {
             disabled={phase !== 'live'}
             data-testid="card-scanner-take-button"
           >
-            Take picture
+            {t.cardScanner.takePicture}
           </button>
         )}
         {problem && (
@@ -174,7 +160,7 @@ export function CardScanner({ onRead, onCancel }: CardScannerProps) {
             onClick={handleRetry}
             data-testid="card-scanner-retry-button"
           >
-            Try again
+            {t.cardScanner.tryAgain}
           </button>
         )}
       </div>

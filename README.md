@@ -55,5 +55,6 @@ Tap **New match**. This clears the entered numbers and keeps your cards and the 
 
 - Cards have 5 rows and 5 columns, a free centre and numbers from 1 to 75: B has 1 to 15, I has 16 to 30, N has 31 to 45, G has 46 to 60 and O has 61 to 75. No number appears twice on a card.
 - Your cards and the current match are saved only in the browser you use, on that phone. They do not appear on another phone or in another browser, and clearing the browser's data for this site deletes them.
+- The app is in English, Brazilian Portuguese, Spanish and French. It follows your phone's language, or shows English when it does not have that one. To change it, use the **Language** menu at the bottom of the main screen.
 - Scanning is meant for printed numbers, not handwriting. The first scan takes longer, because the app downloads the software that reads the numbers. The picture is read on your phone.
 - The app asks before it counts visits and the features you use with Google Analytics. Nothing is sent unless you tap **Accept**, and your cards and pictures are never sent. To change your choice, tap **Privacy** at the bottom of the main screen.

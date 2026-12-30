@@ -1,4 +1,5 @@
 import type { ConsentChoice } from '../analytics/consent'
+import { useLanguage } from '../i18n/LanguageProvider'
 
 export interface ConsentBannerProps {
   onChoose: (choice: ConsentChoice) => void
@@ -7,12 +8,11 @@ export interface ConsentBannerProps {
 
 /** "Refuse" and "Accept" look the same on purpose: neither may be easier to pick. */
 export function ConsentBanner({ onChoose, onShowPrivacy }: ConsentBannerProps) {
+  const { t } = useLanguage()
+
   return (
-    <section className="panel" aria-label="Counting visits" data-testid="consent-banner">
-      <p>
-        May Google Analytics count visits and the features you use, with cookies? The app works the
-        same if you refuse.
-      </p>
+    <section className="panel" aria-label={t.consentBanner.title} data-testid="consent-banner">
+      <p>{t.consentBanner.question}</p>
       <button
         id="consent-banner-privacy"
         type="button"
@@ -20,7 +20,7 @@ export function ConsentBanner({ onChoose, onShowPrivacy }: ConsentBannerProps) {
         onClick={onShowPrivacy}
         data-testid="consent-banner-privacy-button"
       >
-        Privacy
+        {t.privacy}
       </button>
       <div className="button-row">
         <button
@@ -28,14 +28,14 @@ export function ConsentBanner({ onChoose, onShowPrivacy }: ConsentBannerProps) {
           onClick={() => onChoose('refused')}
           data-testid="consent-banner-refuse-button"
         >
-          Refuse
+          {t.refuse}
         </button>
         <button
           type="button"
           onClick={() => onChoose('accepted')}
           data-testid="consent-banner-accept-button"
         >
-          Accept
+          {t.accept}
         </button>
       </div>
     </section>

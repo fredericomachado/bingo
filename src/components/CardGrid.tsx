@@ -1,6 +1,7 @@
 import { COLUMN_RANGES } from '../domain/card'
 import { markedSquares } from '../domain/rules'
 import type { Card } from '../domain/types'
+import { useLanguage } from '../i18n/LanguageProvider'
 
 const INDEXES = [0, 1, 2, 3, 4]
 
@@ -12,6 +13,7 @@ export interface CardGridProps {
 }
 
 export function CardGrid({ card, drawn, winning }: CardGridProps) {
+  const { t } = useLanguage()
   const marked = new Set(markedSquares(card, drawn))
   const won = new Set(winning)
 
@@ -31,17 +33,17 @@ export function CardGrid({ card, drawn, winning }: CardGridProps) {
         {number ?? (
           <>
             <span aria-hidden="true">★</span>
-            <span className="visually-hidden">Free</span>
+            <span className="visually-hidden">{t.free}</span>
           </>
         )}
-        {marked.has(square) && <span className="visually-hidden"> marked</span>}
-        {won.has(square) && <span className="visually-hidden"> winning</span>}
+        {marked.has(square) && <span className="visually-hidden"> {t.cardGrid.marked}</span>}
+        {won.has(square) && <span className="visually-hidden"> {t.cardGrid.winning}</span>}
       </td>
     )
   }
 
   return (
-    <table className="card-grid" aria-label={`Numbers of card ${card.id}`}>
+    <table className="card-grid" aria-label={t.cardGrid.title(card.id)}>
       <thead>
         <tr>
           {COLUMN_RANGES.map(({ letter }) => (

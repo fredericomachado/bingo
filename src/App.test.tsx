@@ -6,6 +6,8 @@ import { CONSENT_KEY, loadConsent, saveConsent } from './analytics/consent'
 import { App } from './App'
 import { createInitialState } from './domain/match'
 import type { AppState } from './domain/types'
+import { LANGUAGE_KEY } from './i18n/language'
+import { LanguageProvider } from './i18n/LanguageProvider'
 import { openCamera } from './scan/camera'
 import { openReader } from './scan/reader'
 import { loadState, saveState, STORAGE_KEY } from './storage/storage'
@@ -34,7 +36,12 @@ function threeCards(overrides: Partial<AppState> = {}): AppState {
 function openApp(state?: AppState, analytics?: Analytics) {
   if (state) saveState(state)
   const user = userEvent.setup()
-  const { unmount } = render(<App analytics={analytics} />)
+  const app = (
+    <LanguageProvider>
+      <App analytics={analytics} />
+    </LanguageProvider>
+  )
+  const { unmount } = render(app)
   return {
     user,
     tap: (testId: string) => user.click(screen.getByTestId(testId)),
@@ -42,7 +49,7 @@ function openApp(state?: AppState, analytics?: Analytics) {
       user.type(screen.getByTestId('match-panel-number-input'), `${number}{Enter}`),
     reload: () => {
       unmount()
-      render(<App analytics={analytics} />)
+      render(app)
     },
   }
 }
@@ -490,5 +497,146 @@ describe('analytics', () => {
     expect(screen.getByTestId('match-panel')).toBeVisible()
     expect(banner()).not.toBeInTheDocument()
     expect(screen.queryByTestId('app-privacy-button')).not.toBeInTheDocument()
+  })
+})
+
+describe('languages', () => {
+  const menu = () => screen.getByTestId('language-menu-select')
+
+  function setPhone(...languages: string[]) {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages)
+  }
+
+  it('FR1.2 FR2.2 FR2.3 opens in the language of the phone', () => {
+    setPhone('de-DE', 'pt-PT', 'en-US')
+    openApp(threeCards())
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cartelas de Bingo')
+    expect(document.title).toBe('Cartelas de Bingo')
+    expect(document.documentElement.lang).toBe('pt-BR')
+    expect(menu()).toHaveValue('pt-BR')
+    expect(screen.getByTestId('card-1-edit-button')).toHaveAccessibleName('Editar cartela 1')
+  })
+
+  it('FR1.4 FR2.3 changes every text at once and keeps the cards and the match', async () => {
+    const { user, enter } = openApp(threeCards())
+    await enter(40)
+    await enter(40)
+    expect(screen.getByTestId('match-panel-problem')).toHaveTextContent('40 was already entered')
+
+    await user.selectOptions(menu(), 'Español')
+    expect(screen.getByTestId('match-panel-problem')).toHaveTextContent(
+      'El 40 ya está anotado en esta partida.',
+    )
+    expect(screen.getByTestId('match-panel-rule')).toHaveTextContent('Línea horizontal')
+    expect(document.title).toBe('Cartones de bingo')
+    expect(document.documentElement.lang).toBe('es')
+    expect(drawnNumbers()).toEqual([40])
+    expect(loadState().state).toEqual(threeCards({ drawn: [40] }))
+  })
+
+  it('FR1.4 translates the problems with saved data that are already showing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    localStorage.setItem(STORAGE_KEY, 'not readable')
+    const { user, tap } = openApp()
+    await tap('match-panel-change-rule-button')
+    await tap('rule-picker-full-option')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage is full', 'QuotaExceededError')
+    })
+    await tap('rule-picker-save-button')
+    expect(screen.getByTestId('app-save-problem')).toHaveTextContent('could not be saved')
+
+    await user.selectOptions(menu(), 'Français')
+    expect(screen.getByTestId('app-load-problem')).toHaveTextContent('n’ont pas pu être lues')
+    expect(screen.getByTestId('app-save-problem')).toHaveTextContent(
+      'n’ont pas pu être enregistrées',
+    )
+  })
+
+  it("FR1.5 keeps the choice after a reload, whatever the phone's language is", async () => {
+    setPhone('es-MX')
+    const { user, reload } = openApp(threeCards())
+    await user.selectOptions(menu(), 'Français')
+    expect(localStorage.getItem(LANGUAGE_KEY)).toBe('fr')
+    reload()
+    expect(menu()).toHaveValue('fr')
+    expect(document.documentElement.lang).toBe('fr')
+  })
+
+  it('NFR1 ignores a damaged choice and leaves the cards as they are', () => {
+    localStorage.setItem(LANGUAGE_KEY, 'not a language')
+    setPhone('fr-CA')
+    openApp(threeCards({ drawn: [40] }))
+    expect(menu()).toHaveValue('fr')
+    expect(drawnNumbers()).toEqual([40])
+    expect(loadState()).toEqual({ state: threeCards({ drawn: [40] }), problem: null })
+  })
+
+  it('FR1.3 has the menu on the main screen only', async () => {
+    const { tap } = openApp(threeCards())
+    expect(menu()).toBeVisible()
+    for (const [open, close] of [
+      ['card-list-add-button', 'card-editor-cancel-button'],
+      ['match-panel-change-rule-button', 'rule-picker-cancel-button'],
+    ]) {
+      await tap(open)
+      expect(screen.queryByTestId('language-menu-select')).not.toBeInTheDocument()
+      await tap(close)
+      expect(menu()).toBeVisible()
+    }
+  })
+
+  it('FR2.1 FR2.4 explains a refused card in French', async () => {
+    setPhone('fr-FR')
+    const { user, tap } = openApp(threeCards())
+    await tap('card-1-edit-button')
+    for (const [testId, text] of [
+      ['card-editor-number-input', '3'],
+      ['card-editor-square-0', '16'],
+      ['card-editor-square-1', '15'],
+    ]) {
+      await user.clear(screen.getByTestId(testId))
+      await user.type(screen.getByTestId(testId), text)
+    }
+    await tap('card-editor-save-button')
+
+    const lines = within(screen.getByTestId('card-editor-errors')).getAllByRole('listitem')
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'Numéro de la carte\u00a0: Une autre carte porte déjà le numéro 3.',
+      'La colonne B va de 1 à 15\u00a0: B ligne 1',
+      'La colonne I va de 16 à 30\u00a0: I ligne 1',
+    ])
+    expect(screen.getByTestId('card-editor-square-0')).toHaveAccessibleName('B ligne 1')
+  })
+
+  it('FR2.4 FR2.5 announces a BINGO with two winners in Portuguese', async () => {
+    setPhone('pt-BR')
+    const { enter } = openApp(threeCards({ drawn: TOP_ROW.slice(0, 4) }))
+    await enter(61)
+    expect(announcement()).toHaveTextContent('BINGO! As cartelas 2 e 3 ganharam')
+  })
+
+  it('FR2.1 asks in Spanish before a finished match is cleared', async () => {
+    setPhone('es')
+    const { tap } = openApp(threeCards({ drawn: TOP_ROW }))
+    await tap('card-2-delete-button')
+    const dialog = screen.getByRole('alertdialog', { name: '¿Borrar el cartón 2?' })
+    expect(dialog).toHaveAccessibleDescription(
+      'El cartón no se podrá recuperar. Esto borra el BINGO y los números anotados, y empieza una nueva partida.',
+    )
+    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Cancelar',
+      'Borrar cartón',
+    ])
+  })
+
+  it('FR2.3 sets the language and the title before counting visits starts', () => {
+    setPhone('fr-FR')
+    saveConsent('accepted')
+    document.title = 'Bingo Cards'
+    const seen: string[] = []
+    const start = () => seen.push(document.title, document.documentElement.lang)
+    openApp(undefined, { isAvailable: true, start, stop: () => {}, count: () => {} })
+    expect(seen).toEqual(['Cartes de bingo', 'fr'])
   })
 })

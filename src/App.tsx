@@ -3,8 +3,9 @@ import { type Analytics, siteAnalytics } from './analytics/analytics'
 import { CONSENT_KEY, type ConsentChoice, loadConsent, saveConsent } from './analytics/consent'
 import { CardEditor, type CardRefusal } from './components/CardEditor'
 import { CardList } from './components/CardList'
-import { ConfirmDialog, type ConfirmDialogProps } from './components/ConfirmDialog'
+import { ConfirmDialog } from './components/ConfirmDialog'
 import { ConsentBanner } from './components/ConsentBanner'
+import { LanguageMenu } from './components/LanguageMenu'
 import { MatchPanel } from './components/MatchPanel'
 import { PrivacyPage } from './components/PrivacyPage'
 import { RulePicker } from './components/RulePicker'
@@ -15,12 +16,15 @@ import {
   enterNumber,
   findWinners,
   matchStatus,
+  type RefusalReason,
   removeNumber,
   setRule,
   startNewMatch,
 } from './domain/match'
 import type { AppState, Card, WinRule } from './domain/types'
-import { loadState, saveState } from './storage/storage'
+import { describeQuestion, type Question } from './i18n/describe'
+import { useLanguage } from './i18n/LanguageProvider'
+import { loadState, type SaveProblem, saveState } from './storage/storage'
 
 type View =
   | { name: 'match' }
@@ -28,20 +32,22 @@ type View =
   | { name: 'rules' }
   | { name: 'privacy'; openedFrom: string }
 
-type Question = Omit<ConfirmDialogProps, 'onCancel'>
+interface OpenQuestion {
+  question: Question
+  onConfirm: () => void
+}
 
 export interface AppProps {
   analytics?: Analytics
 }
 
-const DISCARD_WARNING = 'This clears the BINGO and the entered numbers, and starts a new match.'
-
 export function App({ analytics = siteAnalytics }: AppProps) {
+  const { t } = useLanguage()
   const [loaded] = useState(loadState)
   const [state, setState] = useState(loaded.state)
-  const [saveProblem, setSaveProblem] = useState<string | null>(null)
+  const [saveProblem, setSaveProblem] = useState<SaveProblem | null>(null)
   const [view, setView] = useState<View>({ name: 'match' })
-  const [question, setQuestion] = useState<Question | null>(null)
+  const [openQuestion, setOpenQuestion] = useState<OpenQuestion | null>(null)
   const [consent, setConsent] = useState(() =>
     analytics.isAvailable ? (loadConsent()?.choice ?? null) : null,
   )
@@ -111,13 +117,11 @@ export function App({ analytics = siteAnalytics }: AppProps) {
     document.getElementById('app-title')?.focus()
   }
 
-  function ask(title: string, message: string, confirmLabel: string, action: () => void) {
-    setQuestion({
-      title,
-      message,
-      confirmLabel,
+  function ask(question: Question, action: () => void) {
+    setOpenQuestion({
+      question,
       onConfirm: () => {
-        setQuestion(null)
+        setOpenQuestion(null)
         action()
       },
     })
@@ -129,14 +133,14 @@ export function App({ analytics = siteAnalytics }: AppProps) {
   }
 
   /** Keeps a card or rule change, asking first when it clears a finished match. */
-  function changeSetup(next: AppState, title: string, focusId: string, onKept?: () => void) {
+  function changeSetup(next: AppState, question: Question, focusId: string, onKept?: () => void) {
     const finish = () => {
       commitSetup(next)
       showMatch(focusId)
       onKept?.()
     }
     if (status === 'finished' && next.drawn.length === 0) {
-      ask(title, DISCARD_WARNING, 'Save and start new match', finish)
+      ask(question, finish)
     } else {
       finish()
     }
@@ -151,35 +155,32 @@ export function App({ analytics = siteAnalytics }: AppProps) {
     const result = card ? editCard(state, card.id, numbers, newId) : addCard(state, numbers, newId)
     if (!result.ok) return result
     if (card) {
-      changeSetup(result.state, `Change card ${card.id}?`, `card-${newId}`)
+      changeSetup(result.state, { code: 'change-card', id: card.id }, `card-${newId}`)
     } else {
-      changeSetup(result.state, `Add card ${newId}?`, 'card-list-add', () =>
+      const id = newId ?? state.nextCardId
+      changeSetup(result.state, { code: 'add-card', id }, 'card-list-add', () =>
         analytics.count(isScanned ? 'card_scanned' : 'card_typed'),
       )
     }
     return null
   }
 
-  function handleSaveRule(rule: WinRule): string | null {
+  function handleSaveRule(rule: WinRule): RefusalReason | null {
     const result = setRule(state, rule)
     if (!result.ok) return result.reason
-    changeSetup(result.state, 'Change how to win?', 'match-panel-change-rule')
+    changeSetup(result.state, { code: 'change-rule' }, 'match-panel-change-rule')
     return null
   }
 
   function handleDelete(card: Card) {
     const result = deleteCard(state, card.id)
     if (!result.ok) return
-    const warning = status === 'finished' ? ` ${DISCARD_WARNING}` : ''
-    ask(
-      `Delete card ${card.id}?`,
-      `The card cannot be brought back.${warning}`,
-      'Delete card',
-      () => commitSetup(result.state),
+    ask({ code: 'delete-card', id: card.id, clearsMatch: status === 'finished' }, () =>
+      commitSetup(result.state),
     )
   }
 
-  function handleEnter(number: number): string | null {
+  function handleEnter(number: number): RefusalReason | null {
     const result = enterNumber(state, number)
     if (!result.ok) return result.reason
     commit(result.state)
@@ -196,29 +197,24 @@ export function App({ analytics = siteAnalytics }: AppProps) {
   function handleNewMatch() {
     const start = () => commitSetup(startNewMatch(state))
     if (status !== 'playing') return start()
-    ask(
-      'Start a new match?',
-      'This match is still in progress. Its entered numbers will be cleared.',
-      'Start new match',
-      start,
-    )
+    ask({ code: 'new-match' }, start)
   }
 
   return (
     <>
-      <div className="app" inert={question !== null}>
+      <div className="app" inert={openQuestion !== null}>
         <header>
           <h1 id="app-title" tabIndex={-1}>
-            Bingo Cards
+            {t.appTitle}
           </h1>
         </header>
         {loaded.problem && (
           <p className="message error" role="alert" data-testid="app-load-problem">
-            {loaded.problem}
+            {t.storageProblems[loaded.problem]}
           </p>
         )}
         <div role="alert" data-testid="app-save-problem">
-          {saveProblem && <p className="message error">{saveProblem}</p>}
+          {saveProblem && <p className="message error">{t.storageProblems[saveProblem]}</p>}
         </div>
         <main>
           {view.name === 'match' && (
@@ -276,21 +272,30 @@ export function App({ analytics = siteAnalytics }: AppProps) {
             />
           )}
         </main>
-        {analytics.isAvailable && view.name === 'match' && (
+        {view.name === 'match' && (
           <footer>
-            <button
-              id="app-privacy"
-              type="button"
-              className="link"
-              onClick={() => setView({ name: 'privacy', openedFrom: 'app-privacy' })}
-              data-testid="app-privacy-button"
-            >
-              Privacy
-            </button>
+            <LanguageMenu />
+            {analytics.isAvailable && (
+              <button
+                id="app-privacy"
+                type="button"
+                className="link"
+                onClick={() => setView({ name: 'privacy', openedFrom: 'app-privacy' })}
+                data-testid="app-privacy-button"
+              >
+                {t.privacy}
+              </button>
+            )}
           </footer>
         )}
       </div>
-      {question && <ConfirmDialog {...question} onCancel={() => setQuestion(null)} />}
+      {openQuestion && (
+        <ConfirmDialog
+          {...describeQuestion(t, openQuestion.question)}
+          onConfirm={openQuestion.onConfirm}
+          onCancel={() => setOpenQuestion(null)}
+        />
+      )}
     </>
   )
 }

@@ -1,15 +1,15 @@
 import { useEffect, useRef } from 'react'
+import type { QuestionText } from '../i18n/describe'
+import { useLanguage } from '../i18n/LanguageProvider'
 
-export interface ConfirmDialogProps {
-  title: string
-  message: string
-  confirmLabel: string
+export interface ConfirmDialogProps extends QuestionText {
   onConfirm: () => void
   onCancel: () => void
 }
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
   const { title, message, confirmLabel, onConfirm, onCancel } = props
+  const { t } = useLanguage()
   const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             onClick={onCancel}
             data-testid="confirm-dialog-cancel-button"
           >
-            Cancel
+            {t.cancel}
           </button>
           <button
             type="button"

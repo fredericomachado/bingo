@@ -16,7 +16,7 @@ import {
 import type { AppState } from './types'
 
 function accept(result: ActionResult): AppState {
-  if (!result.ok) throw new Error(`Unexpected refusal: ${result.reason}`)
+  if (!result.ok) throw new Error(`Unexpected refusal: ${result.reason.code}`)
   return result.state
 }
 
@@ -83,8 +83,8 @@ describe('card number', () => {
     const state = stateWithCards(3)
     const refusal = {
       ok: false,
-      reason: 'The card is not saved. Correct the card number.',
-      cardIdProblem: 'Another card already has number 3.',
+      reason: { code: 'wrong-card-number' },
+      cardIdProblem: { code: 'taken', id: 3 },
     }
     expect(addCard(state, cardNumbers(), 3)).toEqual(refusal)
     expect(editCard(state, 2, cardNumbers(), 3)).toEqual(refusal)
@@ -92,7 +92,7 @@ describe('card number', () => {
 
   it.each([null, Number.NaN, 1.5, 0, -1, 1_000_000])('FR1.4 refuses %s as a number', (id) => {
     const state = stateWithCards(1)
-    const refusal = { ok: false, cardIdProblem: 'Type a whole number from 1 to 999999.' }
+    const refusal = { ok: false, cardIdProblem: { code: 'out-of-range' } }
     expect(addCard(state, cardNumbers(), id)).toMatchObject(refusal)
     expect(editCard(state, 1, cardNumbers(), id)).toMatchObject(refusal)
   })
@@ -105,9 +105,9 @@ describe('card number', () => {
   it('FR1.4 reports a wrong number and wrong squares together', () => {
     expect(addCard(stateWithCards(1), cardNumbers({ 0: 99 }), 1)).toEqual({
       ok: false,
-      reason: 'The card is not saved. Correct the card number and the marked squares.',
+      reason: { code: 'wrong-card-number-and-squares' },
       errors: [{ square: 0, problem: 'out-of-range' }],
-      cardIdProblem: 'Another card already has number 1.',
+      cardIdProblem: { code: 'taken', id: 1 },
     })
   })
 
@@ -165,12 +165,12 @@ describe('playing', () => {
     for (const number of [0, 76, -1, 1.5, Number.NaN]) {
       expect(enterNumber(state, number)).toEqual({
         ok: false,
-        reason: 'Type a whole number from 1 to 75.',
+        reason: { code: 'number-out-of-range' },
       })
     }
     expect(enterNumber(state, 75)).toEqual({
       ok: false,
-      reason: '75 was already entered in this match.',
+      reason: { code: 'already-entered', number: 75 },
     })
     expect(state.drawn).toEqual([1, 75])
   })
@@ -238,7 +238,7 @@ describe('BINGO and new match', () => {
     const won = enterAll(stateWithCards(1), CARD_1_TOP_ROW)
     expect(enterNumber(won, 75)).toMatchObject({
       ok: false,
-      reason: expect.stringContaining('match is over'),
+      reason: { code: 'match-over' },
     })
   })
 

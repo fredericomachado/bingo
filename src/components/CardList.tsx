@@ -1,5 +1,6 @@
 import type { Winner } from '../domain/match'
 import type { Card } from '../domain/types'
+import { useLanguage } from '../i18n/LanguageProvider'
 import { CardGrid } from './CardGrid'
 
 export interface CardListProps {
@@ -14,6 +15,7 @@ export interface CardListProps {
 
 export function CardList(props: CardListProps) {
   const { cards, drawn, winners, isLocked, onAdd, onEdit, onDelete } = props
+  const { t } = useLanguage()
   const drawnSet = new Set(drawn)
   const winningById = new Map(winners.map((winner) => [winner.cardId, winner.squares]))
   const winnersFirst = [
@@ -24,7 +26,7 @@ export function CardList(props: CardListProps) {
   return (
     <section className="panel" aria-labelledby="card-list-title" data-testid="card-list">
       <div className="panel-header">
-        <h2 id="card-list-title">Cards ({cards.length})</h2>
+        <h2 id="card-list-title">{t.cardList.title(cards.length)}</h2>
         <button
           id="card-list-add"
           type="button"
@@ -32,15 +34,15 @@ export function CardList(props: CardListProps) {
           disabled={isLocked}
           data-testid="card-list-add-button"
         >
-          Add card
+          {t.cardList.add}
         </button>
       </div>
       {isLocked && (
         <p className="hint" data-testid="card-list-locked">
-          Cards are locked until this match ends.
+          {t.cardList.locked}
         </p>
       )}
-      {cards.length === 0 && <p className="hint">Add your first card to start playing.</p>}
+      {cards.length === 0 && <p className="hint">{t.cardList.empty}</p>}
       <ul className="cards">
         {winnersFirst.map((card) => {
           const winning = winningById.get(card.id)
@@ -53,28 +55,28 @@ export function CardList(props: CardListProps) {
               data-testid={`card-${card.id}`}
             >
               <h3>
-                Card {card.id}
-                {winning && <span className="badge"> BINGO</span>}
+                {t.cardList.card(card.id)}
+                {winning && <span className="badge"> {t.bingo}</span>}
               </h3>
               <CardGrid card={card} drawn={drawnSet} winning={winning ?? []} />
               <div className="button-row">
                 <button
                   type="button"
-                  aria-label={`Edit card ${card.id}`}
+                  aria-label={t.cardList.editCard(card.id)}
                   onClick={() => onEdit(card)}
                   disabled={isLocked}
                   data-testid={`card-${card.id}-edit-button`}
                 >
-                  Edit
+                  {t.cardList.edit}
                 </button>
                 <button
                   type="button"
-                  aria-label={`Delete card ${card.id}`}
+                  aria-label={t.cardList.deleteCard(card.id)}
                   onClick={() => onDelete(card)}
                   disabled={isLocked}
                   data-testid={`card-${card.id}-delete-button`}
                 >
-                  Delete
+                  {t.cardList.delete}
                 </button>
               </div>
             </li>

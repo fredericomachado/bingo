@@ -61,6 +61,14 @@ h3 {
   overflow-wrap: anywhere;
 }
 
+/* Breaks a word only when it does not fit on a line of its own. */
+h1,
+h2,
+button,
+label {
+  overflow-wrap: break-word;
+}
+
 .app {
   max-width: 720px;
   margin: 0 auto;
@@ -95,11 +103,14 @@ main {
 
 .panel-header > button {
   flex: none;
+  /* Leaves room for the heading: a longer label wraps. */
+  max-width: 60%;
 }
 
 /* Controls: at least 44px high, and 16px text so iPhones do not zoom in. */
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -146,6 +157,15 @@ button:disabled {
 input[type='text'] {
   width: 100%;
   min-width: 0;
+  min-height: var(--tap);
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+select {
+  max-width: 100%;
   min-height: var(--tap);
   padding: 8px;
   border: 1px solid var(--line);
@@ -288,11 +308,16 @@ h2:focus {
   border-radius: 10px;
 }
 
+/* Half the tile each, or one above the other when a label is longer than that. */
 .card .button-row {
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .card button {
+  flex: 1 1 calc(50% - 3px);
+  min-width: max-content;
   padding: 8px 2px;
 }
 
@@ -500,6 +525,14 @@ footer {
 
 footer .link {
   justify-self: center;
+}
+
+.language-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 /* Confirmation */

@@ -6,13 +6,18 @@ import type { AppState, Card, ShapeName, WinRule } from '../domain/types'
 export const STORAGE_KEY = 'bingo-cards:v1'
 export const UNREADABLE_KEY = `${STORAGE_KEY}:unreadable`
 
+/** The browser blocks saved data, or the data cannot be read. */
+export type LoadProblem = 'blocked' | 'unreadable'
+
+export type SaveProblem = 'not-saved'
+
 export interface LoadResult {
   state: AppState
-  /** What to tell the person when their saved data could not be used, otherwise `null`. */
-  problem: string | null
+  /** Why the person's saved data could not be used, otherwise `null`. */
+  problem: LoadProblem | null
 }
 
-export type SaveResult = { ok: true } | { ok: false; reason: string }
+export type SaveResult = { ok: true } | { ok: false; reason: SaveProblem }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -92,23 +97,13 @@ export function loadState(): LoadResult {
     text = localStorage.getItem(STORAGE_KEY)
   } catch (error) {
     console.error('Bingo Cards could not open the saved data.', error)
-    return {
-      state: createInitialState(),
-      problem:
-        'This browser is blocking saved data, so the app cannot open or keep your cards. ' +
-        'Check that you are not in a private window and that cookies are allowed.',
-    }
+    return { state: createInitialState(), problem: 'blocked' }
   }
 
   if (text === null) return { state: createInitialState(), problem: null }
   const state = readState(text)
   if (state) return { state, problem: null }
-  return {
-    state: createInitialState(),
-    problem:
-      'Your saved cards could not be read, so the app started empty. ' +
-      'The unreadable data has not been deleted from this phone.',
-  }
+  return { state: createInitialState(), problem: 'unreadable' }
 }
 
 /** Copies unreadable data to a key of its own, never over an earlier copy. */
@@ -135,11 +130,6 @@ export function saveState(state: AppState): SaveResult {
     return { ok: true }
   } catch (error) {
     console.error('Bingo Cards could not save.', error)
-    return {
-      ok: false,
-      reason:
-        'Your latest changes could not be saved, and will be lost when the app closes. ' +
-        "The browser's storage may be full or blocked.",
-    }
+    return { ok: false, reason: 'not-saved' }
   }
 }

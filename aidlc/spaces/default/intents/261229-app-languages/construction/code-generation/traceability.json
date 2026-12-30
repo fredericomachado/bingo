@@ -1,0 +1,22 @@
+{
+  "stage": "code-generation",
+  "upstream_ids": ["FR1.1", "FR1.2", "FR1.3", "FR1.4", "FR1.5", "FR2.1", "FR2.2", "FR2.3", "FR2.4", "FR2.5", "FR3.1", "NFR1", "NFR2", "NFR3", "NFR4", "NFR5"],
+  "coverage": [
+    { "id": "FR1.1", "status": "OK", "target": "src/i18n/messages.ts" },
+    { "id": "FR1.2", "status": "OK", "target": "src/i18n/language.ts" },
+    { "id": "FR1.3", "status": "OK", "target": "src/components/LanguageMenu.tsx" },
+    { "id": "FR1.4", "status": "OK", "target": "src/i18n/LanguageProvider.tsx" },
+    { "id": "FR1.5", "status": "OK", "target": "src/i18n/language.ts" },
+    { "id": "FR2.1", "status": "OK", "target": "src/i18n/en.ts" },
+    { "id": "FR2.2", "status": "OK", "target": "src/i18n/LanguageProvider.tsx" },
+    { "id": "FR2.3", "status": "OK", "target": "src/i18n/LanguageProvider.tsx" },
+    { "id": "FR2.4", "status": "OK", "target": "src/i18n/messages.test.ts" },
+    { "id": "FR2.5", "status": "OK", "target": "src/i18n/messages.test.ts" },
+    { "id": "FR3.1", "status": "OK", "target": "README.md" },
+    { "id": "NFR1", "status": "OK", "target": "src/storage/storage.ts" },
+    { "id": "NFR2", "status": "OK", "target": "src/styles.css" },
+    { "id": "NFR3", "status": "OK", "target": "src/i18n/en.ts" },
+    { "id": "NFR4", "status": "OK", "target": "src/i18n/language.ts" },
+    { "id": "NFR5", "status": "OK", "target": "src/components/LanguageMenu.tsx" }
+  ]
+}

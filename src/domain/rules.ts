@@ -17,24 +17,22 @@ const LINES: Record<LineKind, number[][]> = {
   diagonal: DIAGONALS,
 }
 
-const LINE_LABELS: Record<LineKind, string> = {
-  horizontal: 'Horizontal line',
-  vertical: 'Vertical line',
-  diagonal: 'Diagonal line',
-}
-
 function union(...groups: number[][]): number[] {
   return [...new Set(groups.flat())].sort((a, b) => a - b)
 }
 
-export const SHAPES: Record<ShapeName, { label: string; squares: number[] }> = {
-  l: { label: 'L shape', squares: union(COLUMNS[0], ROWS[4]) },
-  x: { label: 'X shape', squares: union(...DIAGONALS) },
-  t: { label: 'T shape', squares: union(ROWS[0], COLUMNS[2]) },
-  plus: { label: 'Plus sign', squares: union(ROWS[2], COLUMNS[2]) },
-  corners: { label: 'Four corners', squares: [0, 4, 20, 24] },
-  frame: { label: 'Outer frame', squares: union(ROWS[0], ROWS[4], COLUMNS[0], COLUMNS[4]) },
+/** The squares of each ready-made shape. */
+export const SHAPES: Record<ShapeName, number[]> = {
+  l: union(COLUMNS[0], ROWS[4]),
+  x: union(...DIAGONALS),
+  t: union(ROWS[0], COLUMNS[2]),
+  plus: union(ROWS[2], COLUMNS[2]),
+  corners: [0, 4, 20, 24],
+  frame: union(ROWS[0], ROWS[4], COLUMNS[0], COLUMNS[4]),
 }
+
+/** Why a way to win cannot be used. */
+export type RuleProblem = 'hits-out-of-range' | 'squares-not-on-card' | 'no-square'
 
 /** Every set of squares that wins under a line, full card or shape. Hits have no fixed squares. */
 export function winningPatterns(rule: Exclude<WinRule, { kind: 'hits' }>): number[][] {
@@ -42,7 +40,7 @@ export function winningPatterns(rule: Exclude<WinRule, { kind: 'hits' }>): numbe
     case 'full':
       return [ALL_SQUARES]
     case 'shape':
-      return [SHAPES[rule.shape].squares]
+      return [SHAPES[rule.shape]]
     case 'custom':
       return [rule.squares]
     default:
@@ -51,39 +49,22 @@ export function winningPatterns(rule: Exclude<WinRule, { kind: 'hits' }>): numbe
 }
 
 /** Says why a way to win cannot be used, or returns `null` when it can. */
-export function findRuleProblem(rule: WinRule): string | null {
+export function findRuleProblem(rule: WinRule): RuleProblem | null {
   if (rule.kind === 'hits') {
     const isValid =
       Number.isInteger(rule.count) && rule.count >= MIN_HITS && rule.count <= MAX_HITS
-    return isValid ? null : `Type a number of hits from ${MIN_HITS} to ${MAX_HITS}.`
+    return isValid ? null : 'hits-out-of-range'
   }
   if (rule.kind === 'custom') {
     const areSquares = rule.squares.every(
       (square) => Number.isInteger(square) && square >= 0 && square < SQUARE_COUNT,
     )
     if (!areSquares || new Set(rule.squares).size !== rule.squares.length) {
-      return 'The drawn shape has squares that are not on a card.'
+      return 'squares-not-on-card'
     }
-    if (!rule.squares.some((square) => square !== CENTRE)) {
-      return 'Tap at least one square besides the centre.'
-    }
+    if (!rule.squares.some((square) => square !== CENTRE)) return 'no-square'
   }
   return null
-}
-
-export function describeRule(rule: WinRule): string {
-  switch (rule.kind) {
-    case 'full':
-      return 'Full card'
-    case 'shape':
-      return SHAPES[rule.shape].label
-    case 'custom':
-      return 'Your own shape'
-    case 'hits':
-      return rule.count === 1 ? '1 hit' : `${rule.count} hits`
-    default:
-      return LINE_LABELS[rule.kind]
-  }
 }
 
 /** The squares whose number has been drawn. The free centre is never one of them. */

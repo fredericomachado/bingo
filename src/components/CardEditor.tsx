@@ -1,20 +1,17 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import {
-  CENTRE,
-  COLUMN_RANGES,
-  columnOf,
-  parseWholeNumber,
-  type SquareError,
-  squareName,
-} from '../domain/card'
+import { CENTRE, COLUMN_RANGES, columnOf, parseWholeNumber, type SquareError } from '../domain/card'
+import type { Refusal } from '../domain/match'
 import type { Card } from '../domain/types'
+import {
+  describeCardIdProblem,
+  describeRefusal,
+  describeSquare,
+  describeSquareProblem,
+} from '../i18n/describe'
+import { useLanguage } from '../i18n/LanguageProvider'
 import { CardScanner } from './CardScanner'
 
-export interface CardRefusal {
-  reason: string
-  errors?: SquareError[]
-  cardIdProblem?: string
-}
+export type CardRefusal = Omit<Refusal, 'ok'>
 
 export interface CardEditorProps {
   /** The card to change, or `null` for a new one. */
@@ -34,38 +31,22 @@ export interface CardEditorProps {
   onCancel: () => void
 }
 
-function describeProblem({ square, problem }: SquareError): string {
-  const { letter, min, max } = columnOf(square)
-  switch (problem) {
-    case 'missing':
-      return 'Number missing'
-    case 'not-whole':
-      return 'Not a whole number'
-    case 'repeated':
-      return 'Repeated number'
-    case 'out-of-range':
-      return `Column ${letter} takes ${min} to ${max}`
-  }
-}
-
-/** Groups wrong squares by problem, so an empty card does not give 24 separate lines. */
-function groupErrors(errors: readonly SquareError[]): [string, string][] {
-  const groups = new Map<string, string[]>()
+/**
+ * Groups wrong squares by problem, so an empty card does not give 24 separate
+ * lines. Numbers out of range are also split by column, as each has its own range.
+ */
+function groupErrors(errors: readonly SquareError[]): [string, SquareError[]][] {
+  const groups = new Map<string, SquareError[]>()
   for (const error of errors) {
-    const text = describeProblem(error)
-    groups.set(text, [...(groups.get(text) ?? []), squareName(error.square)])
+    const { problem, square } = error
+    const key = problem === 'out-of-range' ? `${problem}-${columnOf(square).letter}` : problem
+    groups.set(key, [...(groups.get(key) ?? []), error])
   }
-  return [...groups].map(([text, squares]) => [text, squares.join(', ')])
-}
-
-/** Says what is left to check after a scan. The reader can be sure and still be wrong. */
-function describeCheck(unsureCount: number): string {
-  if (unsureCount === 0) return 'No squares are marked. Compare the numbers with the paper card.'
-  const marked = unsureCount === 1 ? '1 yellow square' : `${unsureCount} yellow squares`
-  return `Check the ${marked}, then compare the rest with the paper card.`
+  return [...groups]
 }
 
 export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) {
+  const { t } = useLanguage()
   const [entries, setEntries] = useState(() =>
     Array.from({ length: 25 }, (_, square) => card?.numbers[square]?.toString() ?? ''),
   )
@@ -108,7 +89,7 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
     if (square === CENTRE) {
       return (
         <div key={square} className="editor-free">
-          Free
+          {t.free}
         </div>
       )
     }
@@ -121,12 +102,12 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        aria-label={squareName(square)}
+        aria-label={describeSquare(t, square)}
         aria-invalid={error !== undefined}
         aria-describedby={
           error ? 'card-editor-errors' : isUnsure ? 'card-editor-unsure' : undefined
         }
-        title={error && describeProblem(error)}
+        title={error && describeSquareProblem(t, error)}
         className={isUnsure ? 'unsure' : undefined}
         value={entries[square]}
         onChange={(event) => handleChange(square, event.target.value)}
@@ -142,10 +123,10 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
   return (
     <form className="panel" onSubmit={handleSubmit} noValidate data-testid="card-editor">
       <h2 id="card-editor-title" tabIndex={-1}>
-        {card ? `Edit card ${cardId}` : `New card ${cardId}`}
+        {card ? t.cardEditor.editTitle(cardId) : t.cardEditor.newTitle(cardId)}
       </h2>
       <label className="field">
-        Card number
+        {t.cardEditor.cardNumber}
         <input
           type="text"
           inputMode="numeric"
@@ -157,17 +138,14 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
           data-testid="card-editor-number-input"
         />
       </label>
-      <p className="hint">
-        Scan the paper card with the camera, or type its 24 numbers. A scan replaces all 24 numbers
-        and keeps the card number.
-      </p>
+      <p className="hint">{t.cardEditor.hint}</p>
       <button
         id="card-editor-scan"
         type="button"
         onClick={() => setIsScanning(true)}
         data-testid="card-editor-scan-button"
       >
-        Scan card
+        {t.cardEditor.scan}
       </button>
       <div role="status">
         {unsure && (
@@ -177,12 +155,12 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
             className="message check"
             data-testid="card-editor-check"
           >
-            {describeCheck([...unsure].filter((square) => !errorBySquare.has(square)).length)}
+            {t.cardEditor.check([...unsure].filter((square) => !errorBySquare.has(square)).length)}
           </p>
         )}
       </div>
       <span id="card-editor-unsure" hidden>
-        Needs a check
+        {t.cardEditor.needsCheck}
       </span>
       <div className="editor-grid">
         {COLUMN_RANGES.map(({ letter, min, max }) => (
@@ -198,16 +176,18 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
       <div role="alert" id="card-editor-errors" data-testid="card-editor-errors">
         {refusal && (
           <div className="message error">
-            <p>{refusal.reason}</p>
+            <p>{describeRefusal(t, refusal.reason)}</p>
             <ul>
               {refusal.cardIdProblem && (
                 <li>
-                  <strong>Card number:</strong> {refusal.cardIdProblem}
+                  <strong>{t.withColon(t.cardEditor.cardNumber)}</strong>{' '}
+                  {describeCardIdProblem(t, refusal.cardIdProblem)}
                 </li>
               )}
-              {groupErrors(refusal.errors ?? []).map(([text, squares]) => (
-                <li key={text}>
-                  <strong>{text}:</strong> {squares}
+              {groupErrors(refusal.errors ?? []).map(([key, errors]) => (
+                <li key={key}>
+                  <strong>{t.withColon(describeSquareProblem(t, errors[0]))}</strong>{' '}
+                  {errors.map(({ square }) => describeSquare(t, square)).join(', ')}
                 </li>
               ))}
             </ul>
@@ -216,10 +196,10 @@ export function CardEditor({ card, cardId, onSave, onCancel }: CardEditorProps) 
       </div>
       <div className="button-row">
         <button type="button" onClick={onCancel} data-testid="card-editor-cancel-button">
-          Cancel
+          {t.cancel}
         </button>
         <button type="submit" className="primary" data-testid="card-editor-save-button">
-          Save card
+          {t.cardEditor.save}
         </button>
       </div>
     </form>

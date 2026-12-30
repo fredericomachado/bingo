@@ -69,9 +69,9 @@ describe('ways to win', () => {
     expectWinNeedsAll({ kind: 'custom', squares: [1, 12, 19] }, [1, 12, 19])
 
     expect(findRuleProblem({ kind: 'custom', squares: [1] })).toBeNull()
-    expect(findRuleProblem({ kind: 'custom', squares: [] })).toMatch(/at least one square/)
-    expect(findRuleProblem({ kind: 'custom', squares: [CENTRE] })).toMatch(/at least one square/)
-    expect(findRuleProblem({ kind: 'custom', squares: [25] })).toMatch(/not on a card/)
+    expect(findRuleProblem({ kind: 'custom', squares: [] })).toBe('no-square')
+    expect(findRuleProblem({ kind: 'custom', squares: [CENTRE] })).toBe('no-square')
+    expect(findRuleProblem({ kind: 'custom', squares: [25] })).toBe('squares-not-on-card')
   })
 
   it('FR2.6 wins with at least the chosen number of hits, from 1 to 24', () => {
@@ -83,7 +83,7 @@ describe('ways to win', () => {
     expect(findRuleProblem({ kind: 'hits', count: 1 })).toBeNull()
     expect(findRuleProblem({ kind: 'hits', count: 24 })).toBeNull()
     for (const count of [0, 25, 2.5, Number.NaN]) {
-      expect(findRuleProblem({ kind: 'hits', count })).toMatch(/from 1 to 24/)
+      expect(findRuleProblem({ kind: 'hits', count })).toBe('hits-out-of-range')
     }
   })
 

@@ -1,12 +1,16 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { CENTRE, parseWholeNumber, SQUARE_COUNT, squareName } from '../domain/card'
-import { describeRule, MAX_HITS, MIN_HITS, SHAPES } from '../domain/rules'
+import { CENTRE, parseWholeNumber, SQUARE_COUNT } from '../domain/card'
+import type { RefusalReason } from '../domain/match'
+import { MAX_HITS, MIN_HITS, SHAPES } from '../domain/rules'
 import type { ShapeName, WinRule } from '../domain/types'
+import { describeRefusal, describeSquare } from '../i18n/describe'
+import { useLanguage } from '../i18n/LanguageProvider'
+import type { Messages } from '../i18n/messages'
 
 export interface RulePickerProps {
   rule: WinRule
   /** Returns why the way to win was refused, or `null` when it was accepted. */
-  onSave: (rule: WinRule) => string | null
+  onSave: (rule: WinRule) => RefusalReason | null
   onCancel: () => void
 }
 
@@ -15,34 +19,43 @@ type Choice = Exclude<WinRule['kind'], 'shape'> | ShapeName
 const ALL_SQUARES = Array.from({ length: SQUARE_COUNT }, (_, square) => square)
 const SHAPE_NAMES = Object.keys(SHAPES) as ShapeName[]
 
-const OPTIONS: { choice: Choice; label: string; note?: string; preview?: number[] }[] = [
-  {
-    choice: 'horizontal',
-    label: describeRule({ kind: 'horizontal' }),
-    note: 'Any one row',
-    preview: [5, 6, 7, 8, 9],
-  },
-  {
-    choice: 'vertical',
-    label: describeRule({ kind: 'vertical' }),
-    note: 'Any one column',
-    preview: [1, 6, 11, 16, 21],
-  },
-  {
-    choice: 'diagonal',
-    label: describeRule({ kind: 'diagonal' }),
-    note: 'Either diagonal',
-    preview: [0, 6, 12, 18, 24],
-  },
-  { choice: 'full', label: describeRule({ kind: 'full' }), preview: ALL_SQUARES },
-  ...SHAPE_NAMES.map((shape) => ({
-    choice: shape,
-    label: SHAPES[shape].label,
-    preview: SHAPES[shape].squares,
-  })),
-  { choice: 'custom', label: 'Draw your own shape' },
-  { choice: 'hits', label: 'Number of hits', note: 'Anywhere on the card' },
-]
+interface Option {
+  choice: Choice
+  label: string
+  note?: string
+  preview?: number[]
+}
+
+function buildOptions({ rules, rulePicker }: Messages): Option[] {
+  return [
+    {
+      choice: 'horizontal',
+      label: rules.horizontal,
+      note: rulePicker.anyRow,
+      preview: [5, 6, 7, 8, 9],
+    },
+    {
+      choice: 'vertical',
+      label: rules.vertical,
+      note: rulePicker.anyColumn,
+      preview: [1, 6, 11, 16, 21],
+    },
+    {
+      choice: 'diagonal',
+      label: rules.diagonal,
+      note: rulePicker.eitherDiagonal,
+      preview: [0, 6, 12, 18, 24],
+    },
+    { choice: 'full', label: rules.full, preview: ALL_SQUARES },
+    ...SHAPE_NAMES.map((shape) => ({
+      choice: shape,
+      label: rules[shape],
+      preview: SHAPES[shape],
+    })),
+    { choice: 'custom', label: rulePicker.drawShape },
+    { choice: 'hits', label: rulePicker.numberOfHits, note: rulePicker.anywhere },
+  ]
+}
 
 function ShapePreview({ squares }: { squares: readonly number[] }) {
   return (
@@ -55,10 +68,11 @@ function ShapePreview({ squares }: { squares: readonly number[] }) {
 }
 
 export function RulePicker({ rule, onSave, onCancel }: RulePickerProps) {
+  const { t } = useLanguage()
   const [choice, setChoice] = useState<Choice>(rule.kind === 'shape' ? rule.shape : rule.kind)
   const [squares, setSquares] = useState(rule.kind === 'custom' ? rule.squares : [])
   const [hits, setHits] = useState(rule.kind === 'hits' ? String(rule.count) : '')
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<RefusalReason | null>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => titleRef.current?.focus(), [])
@@ -94,10 +108,10 @@ export function RulePicker({ rule, onSave, onCancel }: RulePickerProps) {
   return (
     <form className="panel" onSubmit={handleSubmit} noValidate data-testid="rule-picker">
       <h2 ref={titleRef} tabIndex={-1} id="rule-picker-title">
-        How to win
+        {t.rulePicker.title}
       </h2>
       <div className="rule-options" role="radiogroup" aria-labelledby="rule-picker-title">
-        {OPTIONS.map((option) => (
+        {buildOptions(t).map((option) => (
           <label key={option.choice} className="rule-option">
             <input
               type="radio"
@@ -120,13 +134,13 @@ export function RulePicker({ rule, onSave, onCancel }: RulePickerProps) {
 
       {choice === 'custom' && (
         <div>
-          <p id="rule-picker-draw-hint">Tap the squares that must be marked to win.</p>
+          <p id="rule-picker-draw-hint">{t.rulePicker.drawHint}</p>
           <div className="draw-grid" role="group" aria-labelledby="rule-picker-draw-hint">
             {ALL_SQUARES.map((square) => (
               <button
                 key={square}
                 type="button"
-                aria-label={square === CENTRE ? 'Free centre' : squareName(square)}
+                aria-label={square === CENTRE ? t.rulePicker.freeCentre : describeSquare(t, square)}
                 aria-pressed={squares.includes(square)}
                 onClick={() => toggleSquare(square)}
                 data-testid={`rule-picker-square-${square}`}
@@ -140,7 +154,7 @@ export function RulePicker({ rule, onSave, onCancel }: RulePickerProps) {
 
       {choice === 'hits' && (
         <label className="field">
-          Hits needed to win ({MIN_HITS} to {MAX_HITS})
+          {t.rulePicker.hitsNeeded(MIN_HITS, MAX_HITS)}
           <input
             type="text"
             inputMode="numeric"
@@ -156,14 +170,14 @@ export function RulePicker({ rule, onSave, onCancel }: RulePickerProps) {
       )}
 
       <div role="alert" data-testid="rule-picker-problem">
-        {problem && <p className="message error">{problem}</p>}
+        {problem && <p className="message error">{describeRefusal(t, problem)}</p>}
       </div>
       <div className="button-row">
         <button type="button" onClick={onCancel} data-testid="rule-picker-cancel-button">
-          Cancel
+          {t.cancel}
         </button>
         <button type="submit" className="primary" data-testid="rule-picker-save-button">
-          Use this
+          {t.rulePicker.save}
         </button>
       </div>
     </form>

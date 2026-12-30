@@ -32,11 +32,6 @@ export function columnOf(square: number): ColumnRange {
   return COLUMN_RANGES[square % CARD_SIZE]
 }
 
-/** Names a square the way people read a card, such as "B row 1". */
-export function squareName(square: number): string {
-  return `${columnOf(square).letter} row ${Math.floor(square / CARD_SIZE) + 1}`
-}
-
 /** Reads typed text. Empty text gives `null`; text that is not a whole number gives `NaN`. */
 export function parseWholeNumber(text: string): number | null {
   const trimmed = text.trim()

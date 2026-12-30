@@ -56,7 +56,7 @@ describe('saving', () => {
     blockWrites()
 
     const result = saveState(savedState({ drawn: [40, 2, 7] }))
-    expect(result).toMatchObject({ ok: false, reason: expect.stringMatching(/not be saved/) })
+    expect(result).toEqual({ ok: false, reason: 'not-saved' })
     expect(loadState().state).toEqual(before)
   })
 
@@ -64,10 +64,7 @@ describe('saving', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('Access denied', 'SecurityError')
     })
-    expect(loadState()).toEqual({
-      state: createInitialState(),
-      problem: expect.stringMatching(/blocking saved data/),
-    })
+    expect(loadState()).toEqual({ state: createInitialState(), problem: 'blocked' })
   })
 
   it.each<[string, string]>([
@@ -80,10 +77,7 @@ describe('saving', () => {
   ])('NFR2 says so, and changes nothing, when it finds %s', (_name, text) => {
     localStorage.setItem(STORAGE_KEY, text)
 
-    expect(loadState()).toEqual({
-      state: createInitialState(),
-      problem: expect.stringMatching(/could not be read/),
-    })
+    expect(loadState()).toEqual({ state: createInitialState(), problem: 'unreadable' })
     expect(localStorage.getItem(STORAGE_KEY)).toBe(text)
   })
 
@@ -130,7 +124,7 @@ describe('card number', () => {
     })
 
     const renumbered = editCard({ ...state, drawn: [] }, 2, cardNumbers(), 27)
-    if (!renumbered.ok) throw new Error(renumbered.reason)
+    if (!renumbered.ok) throw new Error(renumbered.reason.code)
     expect(saveState(renumbered.state)).toEqual({ ok: true })
     expect(loadState()).toEqual({ state: renumbered.state, problem: null })
     expect(loadState().state.cards[0].id).toBe(27)
